@@ -1,11 +1,11 @@
 /* Service Worker：靜態資源基礎快取。更新程式碼後請調高 CACHE_VERSION。 */
-const CACHE_VERSION = 'diet-v3';
+const CACHE_VERSION = 'diet-v4';
 const PRECACHE = [
   './', './index.html', './manifest.json',
-  './css/tokens.css', './css/base.css', './css/components.css',
+  './css/tokens.css', './css/base.css', './css/components.css', './css/cat.css',
   './js/app.js', './js/config.js', './js/icons.js', './js/ui.js', './js/api.js', './js/store.js',
-  './js/calc.js', './js/image.js', './js/charts.js', './js/router.js',
-  './js/pages/today.js', './js/pages/add.js', './js/pages/trends.js', './js/pages/settings.js',
+  './js/calc.js', './js/image.js', './js/charts.js', './js/router.js', './js/pet.js', './js/points.js',
+  './js/pages/today.js', './js/pages/add.js', './js/pages/trends.js', './js/pages/settings.js', './js/pages/cat.js',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'
 ];
 

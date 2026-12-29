@@ -1,7 +1,9 @@
 import { h, ico, fmt, round1, field, numInput, textInput, toast, withBusy, openSheet, confirmDialog } from '../ui.js';
 import * as api from '../api.js';
 import { cfg, MEALS, DAY_TYPES, NUT } from '../config.js';
-import { getSettings, session, getDayCache, setDayCache, setDayMeta } from '../store.js';
+import { getSettings, session, getDayCache, setDayCache, setDayMeta, getPetCache, setPetCache } from '../store.js';
+import { catHeadSvg } from '../pet.js';
+import { notifyEarned, stripEarned } from '../points.js';
 import {
   todayStr, addDays, labelDate, sumLogs, targetsForDay, toMetaFields, targetsFromMeta, hasTargets
 } from '../calc.js';
@@ -70,7 +72,9 @@ async function loadData(date) {
   // 今日首次開啟：寫入當日模式與目標快照
   if (!meta && date === todayStr()) {
     const t = targetsForDay(getSettings(), '休息日');
-    finalMeta = await api.call('meta_save', { date, day_type: '休息日', ...toMetaFields(t) });
+    const savedMeta = await api.call('meta_save', { date, day_type: '休息日', ...toMetaFields(t) });
+    finalMeta = stripEarned(savedMeta);
+    notifyEarned(savedMeta);
   }
   setDayCache(date, logs, finalMeta);
   return { date, logs, meta: finalMeta };
@@ -87,9 +91,11 @@ const hideWarn = () => dayType() === 'Cheat Day' && getSettings().cheat.hideWarn
 async function metaSave(extra) {
   const date = S.date;
   const snap = S.meta && hasTargets(S.meta) ? {} : { day_type: dayType(), ...toMetaFields(targets()) };
-  const saved = await api.call('meta_save', { date, ...snap, ...extra });
+  const savedRaw = await api.call('meta_save', { date, ...snap, ...extra });
+  const saved = stripEarned(savedRaw);
   setDayMeta(date, saved);
   if (S && S.date === date) S.meta = saved;
+  notifyEarned(savedRaw);
   return saved;
 }
 
@@ -98,6 +104,7 @@ function render() {
   root.replaceChildren(
     dateBar(),
     modeSwitch(),
+    petCapsule(),
     summaryCard(),
     h('div', { class: 'grid2', style: 'margin-top:12px' }, waterCard(), weightCard()),
     ...MEALS.map(mealSection)
@@ -138,6 +145,33 @@ async function switchMode(t) {
     render();
     toast(api.friendly(e), 'error');
   }
+}
+
+let petFetching = false;
+function petCapsule() {
+  const cached = getPetCache();
+  const btn = h('button', { class: 'pet-capsule', type: 'button', onClick: () => navigate('cat'), 'aria-label': '前往貓房' });
+  const fill = (p) => {
+    const sat = p ? Math.round(p.satiety) : 0;
+    const catId = p ? p.active_cat : 'cat_charcoal';
+    btn.replaceChildren(
+      h('span', { class: 'avatar', html: catHeadSvg(catId, 24) }),
+      h('span', { class: 'cap-txt' }, p ? `${fmt(p.points)} 積分` : '貓房'),
+      p ? h('span', { class: 'cap-txt muted' }, `連續 ${p.streak_days} 天`) : null,
+      p ? h('span', { class: 'cap-bar' },
+        h('span', { class: 'bar' }, h('i', { style: `width:${sat}%;background:var(--fat)` })),
+        h('span', null, `${sat}%`)) : h('span', { class: 'cap-txt muted', style: 'margin-left:auto' }, '進入'));
+  };
+  fill(cached);
+  const stale = !cached || !cached._fetched || (Date.now() - cached._fetched > 120000);
+  if (stale && cfg.ready() && !petFetching) {
+    petFetching = true;
+    api.call('getPetState').then((s) => {
+      setPetCache(s);
+      if (btn.isConnected) fill(s);
+    }).catch(() => { /* 背景同步失敗時維持安靜 */ }).finally(() => { petFetching = false; });
+  }
+  return btn;
 }
 
 function summaryCard() {
@@ -247,6 +281,7 @@ async function copyYesterday(meal) {
   try {
     const r = await withBusy(api.call('logs_copy_meal', { fromDate: addDays(S.date, -1), toDate: S.date, meal_type: meal }), '複製中');
     if (!r.count) { toast(`前一天沒有${meal}紀錄`); return; }
+    notifyEarned(r);
     if (r.items && r.items.length) {
       S.logs = [...S.logs, ...r.items];
       setDayCache(S.date, S.logs, S.meta);
@@ -329,7 +364,9 @@ function editLog(l) {
       h('button', {
         class: 'btn', onClick: async () => {
           try {
-            const updated = await withBusy(api.call('logs_update', { ...cur, servings: sv }), '儲存中');
+            const savedRaw = await withBusy(api.call('logs_update', { ...cur, servings: sv }), '儲存中');
+            const updated = stripEarned(savedRaw);
+            notifyEarned(savedRaw);
             S.logs = S.logs.map((x) => (x.id === l.id ? updated : x));
             setDayCache(S.date, S.logs, S.meta);
             s.close();

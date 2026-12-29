@@ -2,6 +2,7 @@ import { h, ico, fmt, round1, field, numInput, textInput, toast, withBusy, openS
 import * as api from '../api.js';
 import { cfg, MEALS, NUT } from '../config.js';
 import { session, appendDayLogs } from '../store.js';
+import { notifyEarned } from '../points.js';
 import { todayStr, nowHm, guessMeal } from '../calc.js';
 import { navigate } from '../router.js';
 import { pickImage, compress } from '../image.js';
@@ -55,6 +56,7 @@ async function saveLogs(items, after) {
   const r = await withBusy(api.call('logs_add', { items: payload }), '儲存中');
   if (r && r.items) appendDayLogs(ctx.date, r.items);
   toast(`已加入${ctx.meal}（${items.length} 筆）`);
+  notifyEarned(r);
   session.date = ctx.date;
   navigate('today', { date: ctx.date });
   if (after) after();

@@ -119,3 +119,22 @@ export function setTrendsCache(range, data) {
   c.trends[range] = data;
   persistCache();
 }
+
+/* ============================== 電子貓狀態快取（第二階段） ============================== */
+const PET_KEY = 'dc_pet_v1';
+
+export function getPetCache() {
+  try { return JSON.parse(localStorage.getItem(PET_KEY)); } catch (e) { return null; }
+}
+export function setPetCache(state) {
+  try { localStorage.setItem(PET_KEY, JSON.stringify({ ...state, _fetched: Date.now() })); } catch (e) { /* ignore */ }
+}
+/** 本機先行累加積分，並標記快取過期以便下次進入時重新同步 */
+export function applyEarned(n) {
+  const c = getPetCache();
+  if (!c || !n) return;
+  c.points = (c.points || 0) + n;
+  c.total_earned_points = (c.total_earned_points || 0) + n;
+  c._fetched = 0;
+  try { localStorage.setItem(PET_KEY, JSON.stringify(c)); } catch (e) { /* ignore */ }
+}

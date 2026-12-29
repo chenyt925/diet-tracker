@@ -50,7 +50,7 @@
 
 .pose-idle .body { animation: breath 3.6s ease-in-out infinite; }
 .pose-idle .head { animation: headbob 3.6s ease-in-out infinite; }
-.pose-idle .tail, .pose-sleeping .tail-c, .pose-away .tail-c { animation: sway 3.2s ease-in-out infinite; }
+.pose-idle .tail, .pose-sleeping .tail-c, .pose-sploot .tail-c, .pose-away .tail-c { animation: sway 3.2s ease-in-out infinite; }
 .pose-idle .eye { animation: blink 5s infinite; }
 
 .pose-eating .cat-sit { transform-box: fill-box; transform-origin: 50% 100%; animation: eat 2.5s ease-in-out 1; }
@@ -62,9 +62,10 @@
 .pose-petting .body { animation: stretch 1.8s ease-in-out 1; }
 .pose-petting .tail { animation: wag .32s ease-in-out infinite alternate; }
 
-.pose-sleeping .curl-body, .pose-away .curl-body { animation: breath 4.5s ease-in-out infinite; }
-.pose-sleeping .zz, .pose-away .zz { animation: zfloat 3.6s ease-in-out infinite; opacity: 0; }
-.pose-sleeping .zz.z2, .pose-away .zz.z2 { animation-delay: 1.4s; }
+.pose-sleeping .curl-body, .pose-sploot .curl-body, .pose-away .curl-body { animation: breath 4.5s ease-in-out infinite; }
+.pose-sploot .pupils { animation: look 4.8s ease-in-out infinite; }
+.pose-sleeping .zz, .pose-sploot .zz, .pose-away .zz { animation: zfloat 3.6s ease-in-out infinite; opacity: 0; }
+.pose-sleeping .zz.z2, .pose-sploot .zz.z2, .pose-away .zz.z2 { animation-delay: 1.4s; }
 
 @keyframes breath { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.035); } }
 @keyframes headbob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1px); } }
@@ -84,6 +85,13 @@
 @keyframes rise { 0% { transform: translateY(14px) scale(.5); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(-22px) scale(1.1); opacity: 0; } }
 @keyframes ripple { 0% { transform: scale(.5); opacity: .8; } 100% { transform: scale(2); opacity: 0; } }
 @keyframes zfloat { 0% { transform: translateY(8px); opacity: 0; } 30% { opacity: .9; } 100% { transform: translateY(-10px); opacity: 0; } }
+@keyframes look {
+  0%, 15% { transform: translateX(0); }
+  25%, 45% { transform: translateX(-8px); }
+  55%, 70% { transform: translateX(0); }
+  80%, 95% { transform: translateX(8px); }
+  100% { transform: translateX(0); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .room * { animation: none !important; }

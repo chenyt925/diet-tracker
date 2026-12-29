@@ -92,8 +92,8 @@ export function confirmDialog(message, okText = '確定') {
     const s = openSheet('請確認', [
       h('p', null, message),
       h('div', { class: 'grid2' },
-        h('button', { class: 'btn ghost', onClick: () => { s.close(); finish(false); } }, '取消'),
-        h('button', { class: 'btn', onClick: () => { s.close(); finish(true); } }, okText))
+        h('button', { class: 'btn ghost', onClick: () => { finish(false); s.close(); } }, '取消'),
+        h('button', { class: 'btn', onClick: () => { finish(true); s.close(); } }, okText))
     ], { onClose: () => finish(false) });
   });
 }

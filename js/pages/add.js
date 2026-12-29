@@ -1,0 +1,498 @@
+import { h, ico, fmt, round1, field, numInput, textInput, toast, withBusy, openSheet, confirmDialog, backRow, pageTitle } from '../ui.js';
+import * as api from '../api.js';
+import { cfg, MEALS, NUT } from '../config.js';
+import { session } from '../store.js';
+import { todayStr, nowHm, guessMeal } from '../calc.js';
+import { navigate } from '../router.js';
+import { pickImage, compress } from '../image.js';
+
+let root = null;
+let ctx = { meal: '午餐', date: todayStr() };
+let cleanup = null;
+
+export const tab = {
+  id: 'add', label: '新增', icon: 'plus',
+  mount(el, params = {}) {
+    root = el;
+    ctx = { meal: params.meal || guessMeal(), date: params.date || session.date || todayStr() };
+    home();
+  },
+  unmount() { runCleanup(); root = null; }
+};
+
+function runCleanup() { if (cleanup) { const c = cleanup; cleanup = null; try { c(); } catch (e) { /* ignore */ } } }
+function show(...nodes) { runCleanup(); root.replaceChildren(...nodes); window.scrollTo(0, 0); }
+const needCfg = () => { if (!cfg.ready()) { toast('請先到「設定」完成後端連線', 'error'); return false; } return true; };
+const zero = () => ({ calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 });
+
+/* ============================== 首頁 ============================== */
+function home() {
+  const dateI = h('input', { type: 'date', value: ctx.date, onChange: () => { if (dateI.value) ctx.date = dateI.value; } });
+  const chips = h('div', { class: 'chips' }, MEALS.map((m) => h('button', {
+    class: 'chip' + (m === ctx.meal ? ' active' : ''),
+    onClick: (e) => { ctx.meal = m; chips.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c.textContent === m)); }
+  }, m)));
+  const method = (icn, title, desc, fn) => h('button', { class: 'method', onClick: () => { if (needCfg()) fn(); } },
+    ico(icn, 22), h('div', { class: 'm-t' }, title), h('div', { class: 'm-d' }, desc));
+  show(
+    pageTitle('新增紀錄'),
+    h('div', { class: 'card stack' },
+      field('餐別', chips),
+      field('日期', dateI)),
+    h('div', { class: 'section-title' }, '選擇輸入方式'),
+    h('div', { class: 'method-grid' },
+      method('barcode', '掃條碼', '包裝食品，三層查詢', viewBarcode),
+      method('camera', '拍營養標示', '無條碼或超商鮮食', () => viewLabel({})),
+      method('utensils', '外食估算', '拍餐點或文字描述', viewEatOut),
+      method('chef', '自煮食材', '拍食材，依克數換算', viewCook),
+      method('book', '個人食物庫', '搜尋單品與套餐', viewLibrary),
+      method('pencil', '手動輸入', '自行填寫數值', () => foodForm({ source: '手動', per: zero(), servings: 1, saveDb: false }, home))));
+}
+
+/* ============================== 儲存紀錄 ============================== */
+async function saveLogs(items, after) {
+  const payload = items.map((i) => ({ date: ctx.date, time: nowHm(), meal_type: ctx.meal, ...i }));
+  await withBusy(api.call('logs_add', { items: payload }), '儲存中');
+  toast(`已加入${ctx.meal}（${items.length} 筆）`);
+  session.date = ctx.date;
+  navigate('today', { date: ctx.date });
+  if (after) after();
+}
+
+/* ============================== 單品確認表單 ============================== */
+/**
+ * f: { food_name, brand, barcode, serving_size, per:{...}, servings, source, saveDb, bases?, note?, warnNote? }
+ * 每份數值 x 份數 = 本次紀錄的總量
+ */
+function foodForm(f, back) {
+  const per = { ...zero(), ...f.per };
+  let servings = f.servings ?? 1;
+  const st = { name: f.food_name || '', brand: f.brand || '', barcode: f.barcode || '', serving: f.serving_size || '1 份', saveDb: !!f.saveDb };
+  const totals = h('div', { class: 'total-box' });
+  const inputs = {};
+  const redraw = () => {
+    totals.replaceChildren(h('div', { class: 'muted small' }, `本次合計（每份 x ${servings}）`),
+      h('div', null, h('b', null, fmt(per.calories * servings, 0)), ' kcal　蛋白質 ', fmt(per.protein * servings, 1),
+        ' g　碳水 ', fmt(per.carbs * servings, 1), ' g　脂肪 ', fmt(per.fat * servings, 1), ' g　纖維 ', fmt(per.fiber * servings, 1), ' g'));
+  };
+  const mk = (k, label) => { const i = numInput(per[k], { onInput: () => { per[k] = Number(i.value) || 0; redraw(); } }); inputs[k] = i; return field(label, i); };
+  const serv = numInput(servings, { step: '0.25', onInput: () => { servings = Number(serv.value) || 0; redraw(); } });
+  const nameI = textInput(st.name, { placeholder: '食物名稱', onInput: () => { st.name = nameI.value; } });
+  const servSize = textInput(st.serving, { onInput: () => { st.serving = servSize.value; } });
+  const barI = textInput(st.barcode, { placeholder: '可空', onInput: () => { st.barcode = barI.value.trim(); } });
+  const save = h('input', { type: 'checkbox', checked: st.saveDb, onChange: () => { st.saveDb = save.checked; } });
+
+  let basesBar = null;
+  if (f.bases && f.bases.length > 1) {
+    basesBar = h('div', { class: 'seg' }, f.bases.map((b, idx) => h('button', {
+      class: idx === 0 ? 'active' : '',
+      onClick: () => {
+        basesBar.querySelectorAll('button').forEach((x, j) => x.classList.toggle('active', j === idx));
+        Object.assign(per, zero(), b.per);
+        for (const k of NUT) inputs[k].value = per[k];
+        st.serving = b.serving_size; servSize.value = b.serving_size;
+        redraw();
+      }
+    }, `採用${b.label}`)));
+  }
+
+  redraw();
+  show(
+    backRow('確認並調整', back),
+    f.note ? h('div', { class: 'note-box' }, f.note) : null,
+    f.warnNote ? h('div', { class: 'note-box warn' }, f.warnNote) : null,
+    h('div', { class: 'card stack' },
+      basesBar,
+      field('名稱', nameI),
+      h('div', { class: 'form-grid' },
+        field('每份份量描述', servSize), field('條碼', barI),
+        mk('calories', '每份熱量 (kcal)'), mk('protein', '每份蛋白質 (g)'),
+        mk('carbs', '每份碳水 (g)'), mk('fat', '每份脂肪 (g)'),
+        mk('fiber', '每份纖維 (g)'), field('食用份數', serv)),
+      totals,
+      h('label', { class: 'check' }, save, h('span', null, f.barcodeLabel ? '綁定條碼存入個人食物庫' : '同步存至個人食物庫'))),
+    h('button', {
+      class: 'btn block', style: 'margin-top:12px', onClick: async () => {
+        if (!st.name.trim()) { toast('請輸入食物名稱', 'error'); return; }
+        if (!(servings > 0)) { toast('份數需大於 0', 'error'); return; }
+        const tot = Object.fromEntries(NUT.map((k) => [k, round1(per[k] * servings)]));
+        try {
+          if (st.saveDb) {
+            await api.call('food_save', { food: { item_type: '單品', barcode: st.barcode, food_name: st.name.trim(), brand: st.brand, serving_size: st.serving, ...Object.fromEntries(NUT.map((k) => [k, round1(per[k])])) } });
+          }
+          await saveLogs([{ food_name: st.name.trim(), barcode: st.barcode, servings, ...tot, source: f.source }]);
+        } catch (e) { toast(api.friendly(e), 'error'); }
+      }
+    }, '加入' + ctx.meal));
+}
+
+/* ============================== 掃條碼（三層瀑布） ============================== */
+function viewBarcode() {
+  const mount = h('div', { id: 'reader' });
+  const manual = textInput('', { placeholder: '手動輸入條碼' });
+  let scanner = null;
+  let handled = false;
+
+  const stop = async () => {
+    if (scanner) { const s = scanner; scanner = null; try { await s.stop(); s.clear(); } catch (e) { /* ignore */ } }
+  };
+  cleanup = () => { stop(); };
+
+  show(
+    backRow('掃描條碼', home),
+    mount,
+    h('div', { class: 'hint', style: 'margin:6px 2px' }, '支援 EAN-13 / EAN-8 / UPC-A。查詢順序：個人食物庫 > Open Food Facts > AI 拍營養標示。'),
+    h('div', { class: 'row' }, h('div', { class: 'grow' }, manual),
+      h('button', { class: 'btn', onClick: () => { const c = manual.value.trim(); if (c) onCode(c); } }, '查詢')),
+    h('div', { style: 'margin-top:12px' }, h('button', { class: 'btn ghost block', onClick: () => viewLabel({}) }, '無條碼：改拍營養標示')));
+
+  async function onCode(code) {
+    if (handled) return;
+    handled = true;
+    await stop();
+    try { await lookup(code); } catch (e) { toast(api.friendly(e), 'error'); handled = false; viewBarcode(); }
+  }
+
+  if (typeof Html5Qrcode === 'undefined') { toast('條碼元件載入失敗，請改用手動輸入條碼', 'error'); return; }
+  scanner = new Html5Qrcode('reader', { formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8, Html5QrcodeSupportedFormats.UPC_A], verbose: false });
+  scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 260, height: 140 } }, (txt) => onCode(txt), () => {})
+    .catch(() => toast('無法開啟相機，請允許相機權限或手動輸入條碼', 'error'));
+}
+
+async function lookup(code) {
+  // 第 1 層：個人食物庫
+  const r = await withBusy(api.call('barcode_lookup', { barcode: code }), '查詢個人食物庫');
+  if (r.layer === 1) {
+    const d = r.food;
+    foodForm({ food_name: d.food_name, brand: d.brand, barcode: code, serving_size: d.serving_size, per: pickNut(d), servings: 1, source: '個人庫', note: '資料來自個人食物庫。' }, viewBarcode);
+    return;
+  }
+  // 第 2 層：Open Food Facts
+  const off = await withBusy(fetchOff(code), '查詢 Open Food Facts');
+  if (off && off.valid) {
+    foodForm({ ...off.form, barcode: code, source: 'OpenFoodFacts', saveDb: false, note: '資料來自 Open Food Facts（群眾建檔），請核對營養標示後再送出。' }, viewBarcode);
+    return;
+  }
+  // 第 3 層：引導拍營養標示
+  missing(code, off && off.found ? '資料庫有此商品，但營養數據不完整。' : '查無此條碼的營養資料。');
+}
+
+const pickNut = (d) => Object.fromEntries(NUT.map((k) => [k, Number(d[k]) || 0]));
+
+async function fetchOff(code) {
+  try {
+    const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,brands,serving_size,nutriments`);
+    const j = await res.json();
+    if (j.status !== 1 || !j.product) return { found: false };
+    const p = j.product, n = p.nutriments || {};
+    const kcal = (suf) => (n[`energy-kcal_${suf}`] !== undefined ? Number(n[`energy-kcal_${suf}`]) : (n[`energy_${suf}`] !== undefined ? Number(n[`energy_${suf}`]) / 4.184 : undefined));
+    const make = (suf) => {
+      const cal = kcal(suf);
+      const pr = n[`proteins_${suf}`], ca = n[`carbohydrates_${suf}`], fa = n[`fat_${suf}`], fi = n[`fiber_${suf}`];
+      if (cal === undefined || isNaN(cal) || (pr === undefined && ca === undefined && fa === undefined)) return null;
+      return { calories: round1(cal), protein: round1(pr || 0), carbs: round1(ca || 0), fat: round1(fa || 0), fiber: round1(fi || 0) };
+    };
+    const serv = make('serving'), per100 = make('100g');
+    const bases = [];
+    if (serv) bases.push({ label: '每份', per: serv, serving_size: p.serving_size || '1 份' });
+    if (per100) bases.push({ label: '每100g', per: per100, serving_size: '100g' });
+    if (!bases.length) return { found: true, valid: false };
+    return { found: true, valid: true, form: { food_name: p.product_name || '', brand: p.brands || '', serving_size: bases[0].serving_size, per: bases[0].per, bases, servings: 1 } };
+  } catch (e) {
+    return { found: false };
+  }
+}
+
+function missing(code, msg) {
+  show(
+    backRow('查無完整資料', viewBarcode),
+    h('div', { class: 'card stack' },
+      h('div', { class: 'row' }, ico('alert', 18), h('b', null, msg)),
+      h('div', { class: 'muted' }, `條碼 ${code}。可直接拍攝包裝背面的營養標示，由 AI 解析並綁定此條碼存入個人食物庫。`),
+      h('button', { class: 'btn block', onClick: () => viewLabel({ barcode: code }) }, ico('camera'), '拍攝營養標示'),
+      h('button', { class: 'btn ghost block', onClick: () => foodForm({ source: '手動', barcode: code, per: zero(), saveDb: true, barcodeLabel: true }, () => missing(code, msg)) }, '改為手動輸入'),
+      h('button', { class: 'btn ghost block', onClick: viewBarcode }, '重新掃描')));
+}
+
+/* ============================== 照片選取元件 ============================== */
+function photoPicker() {
+  let img = null;
+  const box = h('div', { class: 'photo-box' }, '尚未選擇照片');
+  const set = async (file) => {
+    if (!file) return;
+    try {
+      img = await compress(file);
+      box.replaceChildren(h('img', { src: img.dataUrl, alt: '預覽' }));
+    } catch (e) { toast('圖片讀取失敗，請換一張', 'error'); }
+  };
+  const el = h('div', { class: 'stack' }, box,
+    h('div', { class: 'grid2' },
+      h('button', { class: 'btn ghost', onClick: async () => set(await pickImage(true)) }, ico('camera'), '拍照'),
+      h('button', { class: 'btn ghost', onClick: async () => set(await pickImage(false)) }, ico('image'), '相簿')));
+  return { el, get: () => img };
+}
+
+/* ============================== 拍營養標示（AI） ============================== */
+function viewLabel({ barcode }) {
+  const pp = photoPicker();
+  show(
+    backRow('拍攝營養標示', barcode ? () => missing(barcode, '請拍攝營養標示') : home),
+    barcode ? h('div', { class: 'note-box' }, `將綁定條碼 ${barcode}`) : null,
+    pp.el,
+    h('button', {
+      class: 'btn block', style: 'margin-top:12px', onClick: async () => {
+        const img = pp.get();
+        if (!img) { toast('請先選擇照片', 'error'); return; }
+        try {
+          const r = await withBusy(api.call('ai_label', { image_b64: img.b64, mime: img.mime }), 'AI 解析營養標示');
+          const bases = [];
+          const has = (o) => o && o.calories !== null && o.calories !== undefined;
+          const norm = (o) => Object.fromEntries(NUT.map((k) => [k, round1(o[k] || 0)]));
+          if (has(r.per_serving)) bases.push({ label: '每份', per: norm(r.per_serving), serving_size: r.serving_size_text || '1 份' });
+          if (has(r.per_100)) bases.push({ label: '每100g/ml', per: norm(r.per_100), serving_size: '100g' });
+          if (!bases.length) { toast('未能辨識出營養數值，請重拍或改用手動輸入', 'error'); return; }
+          const notes = [];
+          if (r.servings_per_package) notes.push(`本包裝含 ${r.servings_per_package} 份`);
+          if (r.check_note) notes.push(r.check_note);
+          const bad = r.check_note && !/合理/.test(r.check_note);
+          foodForm({
+            food_name: r.food_name, brand: r.brand || '', barcode: barcode || '', serving_size: bases[0].serving_size,
+            per: bases[0].per, bases, servings: 1, source: 'AI標示', saveDb: true, barcodeLabel: true,
+            note: notes.length ? 'AI 解析：' + notes.join('；') : null, warnNote: bad ? '熱量驗算有落差，請對照包裝確認數值。' : null
+          }, () => viewLabel({ barcode }));
+        } catch (e) { toast(api.friendly(e), 'error'); }
+      }
+    }, '開始解析'));
+}
+
+/* ============================== 外食估算（拍餐點 / 文字描述） ============================== */
+function viewEatOut() {
+  const pp = photoPicker();
+  const text = h('textarea', { placeholder: '例如：半碗白飯、去皮滷雞腿、兩樣燙青菜' });
+  show(
+    backRow('外食 / 超商鮮食估算', home),
+    pp.el,
+    field('文字描述（可搭配照片，或單獨使用）', text),
+    h('button', {
+      class: 'btn block', style: 'margin-top:12px', onClick: async () => {
+        const img = pp.get(), t = text.value.trim();
+        if (!img && !t) { toast('請提供照片或文字描述', 'error'); return; }
+        try {
+          const r = await withBusy(api.call('ai_meal', { image_b64: img && img.b64, mime: img && img.mime, text: t }), 'AI 估算中');
+          if (!r.items || !r.items.length) { toast('AI 沒有辨識出餐點，請補充描述', 'error'); return; }
+          eatOutEditor(r);
+        } catch (e) { toast(api.friendly(e), 'error'); }
+      }
+    }, '開始估算'));
+}
+
+function eatOutEditor(r) {
+  const rows = r.items.map((i) => ({ name: i.name, grams: i.grams, ...Object.fromEntries(NUT.map((k) => [k, Number(i[k]) || 0])), on: true }));
+  let mult = 1;
+  const total = h('div', { class: 'total-box' });
+  const redraw = () => {
+    const s = zero();
+    rows.filter((x) => x.on).forEach((x) => NUT.forEach((k) => { s[k] += x[k] * mult; }));
+    total.replaceChildren(h('div', { class: 'muted small' }, '合計（含份量倍數）'),
+      h('div', null, h('b', null, fmt(s.calories)), ' kcal　蛋白質 ', fmt(s.protein, 1), ' g　碳水 ', fmt(s.carbs, 1), ' g　脂肪 ', fmt(s.fat, 1), ' g　纖維 ', fmt(s.fiber, 1), ' g'));
+  };
+  const list = h('div', { class: 'list' }, rows.map((x) => {
+    const row = h('div', { class: 'ing' });
+    const mini = (k, lab) => { const i = numInput(x[k], { onInput: () => { x[k] = Number(i.value) || 0; redraw(); } }); return field(lab, i); };
+    const chk = h('input', { type: 'checkbox', checked: true, onChange: () => { x.on = chk.checked; redraw(); } });
+    const nm = textInput(x.name, { onInput: () => { x.name = nm.value; } });
+    row.append(h('div', { class: 'row' }, chk, h('div', { class: 'grow' }, nm), h('span', { class: 'muted small' }, `約 ${fmt(x.grams)} g`)),
+      h('div', { class: 'mini-grid', style: 'grid-template-columns:repeat(5,1fr)' },
+        mini('calories', 'kcal'), mini('protein', '蛋白'), mini('carbs', '碳水'), mini('fat', '脂肪'), mini('fiber', '纖維')));
+    return row;
+  }));
+  const mI = numInput(1, { step: '0.25', onInput: () => { mult = Number(mI.value) || 0; redraw(); } });
+  redraw();
+  show(
+    backRow('確認估算明細', viewEatOut),
+    r.dish_summary ? h('div', { class: 'note-box' }, r.dish_summary) : null,
+    r.oil_note ? h('div', { class: 'note-box warn', style: 'margin-top:8px' }, '油脂提醒：' + r.oil_note) : null,
+    h('div', { class: 'section-title' }, '細項（可取消勾選或直接改數字）'),
+    list,
+    h('div', { class: 'card stack', style: 'margin-top:12px' }, field('份量倍數（例如只吃一半填 0.5）', mI), total),
+    h('button', {
+      class: 'btn block', style: 'margin-top:12px', onClick: async () => {
+        const sel = rows.filter((x) => x.on);
+        if (!sel.length) { toast('至少選擇一項', 'error'); return; }
+        try {
+          await saveLogs(sel.map((x) => ({
+            food_name: x.name || '外食', servings: mult, source: 'AI外食',
+            notes: `約 ${fmt(x.grams)} g`, ...Object.fromEntries(NUT.map((k) => [k, round1(x[k] * mult)]))
+          })));
+        } catch (e) { toast(api.friendly(e), 'error'); }
+      }
+    }, '加入' + ctx.meal));
+}
+
+/* ============================== 居家自煮 ============================== */
+const QUICK = [
+  { name: '橄欖油', grams: 5, per100: { calories: 884, protein: 0, carbs: 0, fat: 100, fiber: 0 }, label: '橄欖油 5g' },
+  { name: '沙拉油', grams: 5, per100: { calories: 884, protein: 0, carbs: 0, fat: 100, fiber: 0 }, label: '沙拉油 5g' },
+  { name: '奶油', grams: 5, per100: { calories: 717, protein: 0.9, carbs: 0.1, fat: 81, fiber: 0 }, label: '奶油 5g' },
+  { name: '醬油', grams: 15, per100: { calories: 53, protein: 8, carbs: 5, fat: 0, fiber: 0 }, label: '醬油 1 匙' },
+  { name: '蠔油', grams: 15, per100: { calories: 90, protein: 2, carbs: 20, fat: 0, fiber: 0 }, label: '蠔油 1 匙' },
+  { name: '無糖芝麻醬', grams: 10, per100: { calories: 595, protein: 20, carbs: 16, fat: 52, fiber: 9 }, label: '無糖芝麻醬 10g' },
+  { name: '花生醬', grams: 10, per100: { calories: 590, protein: 25, carbs: 20, fat: 50, fiber: 6 }, label: '花生醬 10g' },
+  { name: '白砂糖', grams: 5, per100: { calories: 387, protein: 0, carbs: 100, fat: 0, fiber: 0 }, label: '糖 5g' }
+];
+
+function viewCook() {
+  const pp = photoPicker();
+  const text = textInput('', { placeholder: '補充說明（選填），例如：雞胸肉、花椰菜、糙米飯' });
+  show(
+    backRow('居家自煮：拍食材', home),
+    pp.el,
+    field('補充說明', text),
+    h('button', {
+      class: 'btn block', style: 'margin-top:12px', onClick: async () => {
+        const img = pp.get();
+        if (!img) { toast('請先選擇照片', 'error'); return; }
+        try {
+          const r = await withBusy(api.call('ai_ingredients', { image_b64: img.b64, mime: img.mime, text: text.value.trim() }), 'AI 辨識食材');
+          if (!r.items || !r.items.length) { toast('未辨識出食材，請重拍或手動新增', 'error'); }
+          cookEditor(r);
+        } catch (e) { toast(api.friendly(e), 'error'); }
+      }
+    }, '開始辨識'),
+    h('button', { class: 'btn ghost block', style: 'margin-top:8px', onClick: () => cookEditor({ items: [], notes: '' }) }, '不拍照，直接手動新增食材'));
+}
+
+function cookEditor(r) {
+  const rows = (r.items || []).map((i) => ({ name: i.name, state: i.state, grams: Number(i.grams) || 0, per100: { ...zero(), ...i.per100 } }));
+  const st = { dish: '', total: 1, eaten: 1, saveRecipe: false };
+  const totalsBox = h('div', { class: 'total-box' });
+  const listEl = h('div', { class: 'list' });
+
+  const calcRow = (x) => Object.fromEntries(NUT.map((k) => [k, (x.per100[k] * x.grams) / 100]));
+  const redrawTotals = () => {
+    const s = zero();
+    rows.forEach((x) => { const c = calcRow(x); NUT.forEach((k) => { s[k] += c[k]; }); });
+    const ps = Object.fromEntries(NUT.map((k) => [k, s[k] / (st.total || 1)]));
+    const eat = Object.fromEntries(NUT.map((k) => [k, ps[k] * (st.eaten || 0)]));
+    const line = (lab, o) => h('div', null, h('span', { class: 'muted' }, lab + '　'), h('b', null, fmt(o.calories)), ' kcal　蛋白質 ', fmt(o.protein, 1), '　碳水 ', fmt(o.carbs, 1), '　脂肪 ', fmt(o.fat, 1), '　纖維 ', fmt(o.fiber, 1));
+    totalsBox.replaceChildren(line('全部食材', s), line('每一份', ps), h('div', { style: 'margin-top:4px' }, line('本次食用', eat)));
+    totalsBox._eat = eat; totalsBox._ps = ps;
+  };
+
+  const rowEl = (x) => {
+    const calcLine = h('div', { class: 'small muted', style: 'margin-top:4px' });
+    const upd = () => { const c = calcRow(x); calcLine.textContent = `${fmt(c.calories)} kcal　蛋白質 ${fmt(c.protein, 1)} g　碳水 ${fmt(c.carbs, 1)} g　脂肪 ${fmt(c.fat, 1)} g　纖維 ${fmt(c.fiber, 1)} g`; redrawTotals(); };
+    const nm = textInput(x.name, { onInput: () => { x.name = nm.value; } });
+    const g = numInput(x.grams, { onInput: () => { x.grams = Number(g.value) || 0; upd(); } });
+    const p100 = (k, lab) => { const i = numInput(x.per100[k], { onInput: () => { x.per100[k] = Number(i.value) || 0; upd(); } }); return field(lab, i); };
+    const el = h('div', { class: 'ing' },
+      h('div', { class: 'row' },
+        h('div', { class: 'grow' }, nm),
+        h('span', { class: 'tag' }, x.state || '生重'),
+        h('button', { class: 'icon-btn', 'aria-label': '移除', onClick: () => { rows.splice(rows.indexOf(x), 1); el.remove(); redrawTotals(); }, html: ico('trash').innerHTML })),
+      h('div', { class: 'row', style: 'margin-top:8px' }, h('div', { style: 'width:120px' }, field('克數 (g)', g)), h('div', { class: 'grow' })),
+      calcLine,
+      h('details', null, h('summary', null, '每 100g 基準（可修正）'),
+        h('div', { class: 'mini-grid' }, p100('calories', 'kcal'), p100('protein', '蛋白'), p100('carbs', '碳水'), p100('fat', '脂肪'), p100('fiber', '纖維'))));
+    upd();
+    return el;
+  };
+  const addRow = (x) => { rows.push(x); listEl.append(rowEl(x)); };
+  rows.slice().forEach((x) => listEl.append(rowEl(x)));
+
+  const quick = h('div', { class: 'chips' }, QUICK.map((q) => h('button', {
+    class: 'chip', onClick: () => addRow({ name: q.name, state: '調味', grams: q.grams, per100: { ...q.per100 } })
+  }, q.label)));
+
+  const dish = textInput('', { placeholder: '例如：香煎雞胸便當', onInput: () => { st.dish = dish.value; } });
+  const tot = numInput(1, { step: '1', onInput: () => { st.total = Number(tot.value) || 1; redrawTotals(); } });
+  const eat = numInput(1, { step: '0.5', onInput: () => { st.eaten = Number(eat.value) || 0; redrawTotals(); } });
+  const rec = h('input', { type: 'checkbox', onChange: () => { st.saveRecipe = rec.checked; } });
+  redrawTotals();
+
+  show(
+    backRow('確認食材與克數', viewCook),
+    r.notes ? h('div', { class: 'note-box' }, r.notes) : null,
+    h('div', { class: 'section-title' }, '食材（依電子秤實測修改克數，營養即時換算）'),
+    listEl,
+    h('button', {
+      class: 'btn ghost block', style: 'margin-top:8px',
+      onClick: () => addRow({ name: '', state: '生重', grams: 0, per100: zero() })
+    }, ico('plus'), '手動新增食材'),
+    h('div', { class: 'section-title' }, '烹調用油與醬料（點一下加入）'),
+    quick,
+    h('div', { class: 'card stack', style: 'margin-top:14px' },
+      field('料理名稱', dish),
+      h('div', { class: 'form-grid' }, field('總分裝份數', tot), field('本次食用份數', eat)),
+      totalsBox,
+      h('label', { class: 'check' }, rec, h('span', null, '將此料理存入個人食物庫（每份營養）'))),
+    h('button', {
+      class: 'btn block', style: 'margin-top:12px', onClick: async () => {
+        if (!rows.length) { toast('請至少新增一項食材', 'error'); return; }
+        const name = st.dish.trim() || '自煮料理';
+        const ps = totalsBox._ps, e = totalsBox._eat;
+        const desc = rows.map((x) => `${x.name}${fmt(x.grams)}g`).join('、');
+        try {
+          if (st.saveRecipe) {
+            await api.call('food_save', { food: { item_type: '單品', food_name: name, serving_size: `1 份（共 ${st.total} 份）`, ...Object.fromEntries(NUT.map((k) => [k, round1(ps[k])])) } });
+          }
+          await saveLogs([{ food_name: name, servings: st.eaten, source: 'AI自煮', notes: desc, ...Object.fromEntries(NUT.map((k) => [k, round1(e[k])])) }]);
+        } catch (er) { toast(api.friendly(er), 'error'); }
+      }
+    }, '加入' + ctx.meal));
+}
+
+/* ============================== 個人食物庫 ============================== */
+function viewLibrary() {
+  let type = '';
+  let timer = null;
+  const q = h('input', { type: 'search', placeholder: '搜尋名稱、品牌或條碼' });
+  const listEl = h('div', { class: 'list' });
+  const seg = h('div', { class: 'seg' }, [['', '全部'], ['單品', '單品'], ['套餐', '套餐']].map(([v, l]) =>
+    h('button', { class: v === type ? 'active' : '', onClick: () => { type = v; seg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.textContent === l)); load(); } }, l)));
+
+  async function load() {
+    listEl.replaceChildren(h('div', { class: 'empty' }, '載入中'));
+    try {
+      const rows = await api.call('food_search', { q: q.value, item_type: type });
+      listEl.replaceChildren(...(rows.length ? rows.map(foodRow) : [h('div', { class: 'empty' }, '沒有符合的項目')]));
+    } catch (e) { listEl.replaceChildren(h('div', { class: 'empty warn-text' }, api.friendly(e))); }
+  }
+  function foodRow(f) {
+    return h('div', { class: 'item' },
+      h('button', { class: 'grow', style: 'background:none;border:0;text-align:left;padding:0', onClick: () => pick(f) },
+        h('div', { class: 't' }, f.food_name, ' ', h('span', { class: 'tag' }, f.item_type)),
+        h('div', { class: 's' }, `${f.serving_size || ''}　蛋白質 ${fmt(f.protein, 1)}　碳水 ${fmt(f.carbs, 1)}　脂肪 ${fmt(f.fat, 1)}`)),
+      h('div', { class: 'k' }, fmt(f.calories), h('span', { class: 'muted small' }, ' kcal')),
+      h('button', {
+        class: 'icon-btn', 'aria-label': '刪除', html: ico('trash').innerHTML, onClick: async () => {
+          if (!(await confirmDialog(`從食物庫刪除「${f.food_name}」？`, '刪除'))) return;
+          try { await api.call('food_delete', { id: f.id }); load(); } catch (e) { toast(api.friendly(e), 'error'); }
+        }
+      }));
+  }
+  function pick(f) {
+    if (f.item_type === '套餐') return comboSheet(f);
+    foodForm({ food_name: f.food_name, brand: f.brand, barcode: f.barcode, serving_size: f.serving_size, per: pickNut(f), servings: 1, source: '個人庫' }, viewLibrary);
+  }
+  q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, 300); });
+  show(backRow('個人食物庫', home), q, h('div', { style: 'height:8px' }), seg, h('div', { style: 'height:8px' }), listEl);
+  load();
+}
+
+function comboSheet(f) {
+  let items = [];
+  try { items = JSON.parse(f.combo_items_json || '[]'); } catch (e) { /* ignore */ }
+  const s = openSheet(f.food_name, [
+    h('div', { class: 'list' }, items.map((i) => h('div', { class: 'item' }, h('div', { class: 'grow t' }, i.food_name), h('div', { class: 'k' }, fmt(i.calories))))),
+    h('div', { class: 'hint' }, `共 ${items.length} 項，合計 ${fmt(f.calories)} kcal，將批次加入「${ctx.meal}」。`),
+    h('button', {
+      class: 'btn block', onClick: async () => {
+        s.close();
+        try {
+          await saveLogs(items.map((i) => ({ food_name: i.food_name, barcode: i.barcode, servings: i.servings, calories: i.calories, protein: i.protein, carbs: i.carbs, fat: i.fat, fiber: i.fiber, source: '套餐' })));
+        } catch (e) { toast(api.friendly(e), 'error'); }
+      }
+    }, '加入整組套餐')
+  ]);
+}

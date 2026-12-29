@@ -1,0 +1,35 @@
+/* 設計變數（Design Tokens）。第二階段模組只需新增變數區塊，不改動既有值。 */
+:root {
+  /* 中性色 */
+  --bg: #F7F7F5;
+  --card: #FFFFFF;
+  --border: #E4E4E2;
+  --border-strong: #CFCFCB;
+  --track: #EEEEEC;
+  --text: #1C1C1C;
+  --text-2: #6E6E6A;
+  --primary: #222222;
+  --on-primary: #FFFFFF;
+
+  /* 莫蘭迪功能色：僅用於營養素、圖表、模式標籤、超標警示 */
+  --protein: #7B8FA1;
+  --carbs: #C2B29F;
+  --fat: #8E9F8B;
+  --fiber: #9A929E;
+  --warn: #B87D70;
+
+  /* 尺寸 */
+  --radius: 12px;
+  --radius-sm: 8px;
+  --gap: 12px;
+  --nav-h: 58px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+
+  --font: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Segoe UI", system-ui, sans-serif;
+
+  /* 第二階段預留：貓房與積分商店（目前未使用） */
+  --cat-surface: var(--card);
+  --cat-accent: var(--text-2);
+  --shop-accent: var(--text-2);
+}

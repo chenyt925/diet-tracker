@@ -1,68 +1,121 @@
-// 電子貓視覺：純 SVG 幾何線條，無 Emoji。顏色皆為黑白灰 + 莫蘭迪色。
+// 電子貓視覺：圓潤粗線條極簡手繪風 SVG，無 Emoji。顏色維持黑白灰 + 莫蘭迪色。
 
 export const CATS = {
-  cat_charcoal: { body: '#2B2B2B', inner: '#BDBDBA', eye: '#F7F7F5', nose: '#BDBDBA', stripe: null, belly: null },
-  cat_tabby: { body: '#8A8A88', inner: '#D9D9D6', eye: '#1C1C1C', nose: '#C9AFA8', stripe: '#6A6A67', belly: null },
-  cat_oat: { body: '#C2B29F', inner: '#EFE6DA', eye: '#1C1C1C', nose: '#B99A90', stripe: null, belly: '#F4EFE7' },
-  cat_blue: { body: '#7B8FA1', grad: ['#A6B5C2', '#7B8FA1'], inner: '#D9E0E6', eye: '#1C1C1C', nose: '#B8A5A5', stripe: null, belly: null }
+  cat_charcoal: {
+    body: '#2B2B2B', stroke: '#141414', feature: '#F2F2EE',
+    stripe: null, belly: null
+  },
+  cat_tabby: {
+    body: '#9E9E9B', stroke: '#1C1816', feature: '#1C1816',
+    stripe: '#6F6F6B', belly: null
+  },
+  cat_oat: {
+    body: '#D4C6B4', stroke: '#1C1816', feature: '#1C1816',
+    stripe: null, belly: '#F4EFE7'
+  },
+  cat_blue: {
+    body: '#8BA0B3', grad: ['#B0BFCC', '#7B8FA1'], stroke: '#1C1816', feature: '#1C1816',
+    stripe: null, belly: null
+  }
 };
 const catOf = (id) => CATS[id] || CATS.cat_charcoal;
 const fillOf = (uid, c) => (c.grad ? `url(#${uid}-g)` : c.body);
 const defsOf = (uid, c) => (c.grad
-  ? `<linearGradient id="${uid}-g" gradientUnits="userSpaceOnUse" x1="0" y1="-95" x2="0" y2="0"><stop offset="0" stop-color="${c.grad[0]}"/><stop offset="1" stop-color="${c.grad[1]}"/></linearGradient>`
+  ? `<linearGradient id="${uid}-g" gradientUnits="userSpaceOnUse" x1="0" y1="-98" x2="0" y2="0"><stop offset="0" stop-color="${c.grad[0]}"/><stop offset="1" stop-color="${c.grad[1]}"/></linearGradient>`
   : '');
 
-/* ------------------------------ 貓咪部件 ------------------------------ */
-function headParts(uid, c, eyes) {
-  const f = fillOf(uid, c);
-  const stripes = c.stripe
-    ? `<path d="M-6,-84 v8 M0,-85 v9 M6,-84 v8" stroke="${c.stripe}" stroke-width="2" stroke-linecap="round" fill="none"/>` : '';
+/* ------------------------------ 臉部表情（圓點眼 + w 嘴 + 短鬚） ------------------------------ */
+function faceMarks(c, eyes, ox = 0, oy = 0) {
+  const col = c.feature;
   const eyeEls = eyes === 'closed'
-    ? `<g class="eyes-closed"><path d="M-13,-62 q4,4 8,0 M5,-62 q4,4 8,0" stroke="${c.eye}" stroke-width="1.7" fill="none" stroke-linecap="round"/></g>`
-    : `<g class="eyes-open"><ellipse class="eye" cx="-9" cy="-62" rx="2.5" ry="3.4" fill="${c.eye}"/><ellipse class="eye" cx="9" cy="-62" rx="2.5" ry="3.4" fill="${c.eye}"/></g>`;
-  return `<polygon points="-22,-66 -20,-95 -3,-82" fill="${f}"/><polygon points="22,-66 20,-95 3,-82" fill="${f}"/>`
-    + `<polygon points="-18,-70 -17,-88 -8,-79" fill="${c.inner}"/><polygon points="18,-70 17,-88 8,-79" fill="${c.inner}"/>`
-    + `<circle cx="0" cy="-62" r="23" fill="${f}"/>${stripes}${eyeEls}`
-    + `<path d="M-2.4,-56 h4.8 l-2.4,2.8z" fill="${c.nose}"/>`
-    + `<path d="M0,-53.2 v1.8 M0,-51.4 q-3.2,3 -6,.8 M0,-51.4 q3.2,3 6,.8" stroke="${c.eye}" stroke-width=".9" fill="none" stroke-linecap="round" opacity=".7"/>`
-    + `<path d="M-14,-56 l-13,-2 M-14,-53 l-13,2 M14,-56 l13,-2 M14,-53 l13,2" stroke="${c.eye}" stroke-width=".7" opacity=".35"/>`;
+    ? `<path d="M${ox - 16},${oy - 1} q4,3.8 8,0 M${ox + 8},${oy - 1} q4,3.8 8,0" fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round"/>`
+    : `<g class="eyes-open"><circle class="eye" cx="${ox - 12}" cy="${oy}" r="3.4" fill="${col}"/><circle class="eye" cx="${ox + 12}" cy="${oy}" r="3.4" fill="${col}"/></g>`;
+  // w 形小嘴
+  const mouth = `<path d="M${ox - 6.5},${oy + 6.5} c0,4 6.5,4.2 6.5,.3 c0,3.9 6.5,3.7 6.5,-.3" fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  // 眼下兩道可愛短鬚
+  const whiskers = `<path d="M${ox - 19},${oy + 7} l-3.2,-1.2 M${ox - 20},${oy + 10.5} l-3.2,.4 M${ox + 19},${oy + 7} l3.2,-1.2 M${ox + 20},${oy + 10.5} l3.2,.4" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round"/>`;
+  return eyeEls + mouth + whiskers;
 }
 
+/* ------------------------------ 頭像（膠囊與商店用） ------------------------------ */
+function headParts(uid, c, eyes = 'open') {
+  const f = fillOf(uid, c);
+  const st = c.stroke;
+  const stripes = c.stripe
+    ? `<path d="M-7,-80 v8 M0,-82 v9 M7,-80 v8" stroke="${c.stripe}" stroke-width="2.8" stroke-linecap="round" fill="none"/>` : '';
+  return `<path d="M-24,-55 C-28,-66 -26,-78 -20,-84 L-17,-97 C-16,-100 -12,-99 -10,-96 L-4,-86 C1,-87 5,-87 10,-85 L18,-98 C20,-101 24,-100 25,-96 L26,-81 C31,-73 30,-60 24,-52 C14,-44 -14,-44 -24,-55 Z" fill="${f}" stroke="${st}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`
+    + stripes
+    + faceMarks(c, eyes, 1, -66);
+}
+
+/* ------------------------------ 坐姿 3/4 側面胖貓（依參考圖） ------------------------------ */
 function sitCat(uid, c, pose) {
   const f = fillOf(uid, c);
-  const belly = c.belly ? `<ellipse cx="0" cy="-20" rx="15" ry="19" fill="${c.belly}"/>` : '';
-  const bodyStripes = c.stripe
-    ? `<path d="M-26,-34 q6,2 9,-2 M-27,-24 q7,2 11,-2 M26,-34 q-6,2 -9,-2 M27,-24 q-7,2 -11,-2" stroke="${c.stripe}" stroke-width="2" fill="none" stroke-linecap="round"/>` : '';
+  const st = c.stroke;
+  const eyes = pose === 'petting' ? 'closed' : 'open';
+
+  // 尾巴在身體右後方，會輕輕擺動
+  const tail = `<g class="tail"><path d="M29,-7 C45,-3 48,-30 39,-36 C33,-39 30,-30 32,-16" fill="${f}" stroke="${st}" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+
+  // 一體成型的圓潤胖貓輪廓：雙耳 -> 左頰鼓起 -> 兩隻小前腳 -> 圓屁股
+  const outline = 'M-22,-78 '
+    + 'L-20,-91 C-19,-96 -14,-95 -11,-90 L-4,-81 '
+    + 'C2,-82 6,-82 10,-80 '
+    + 'L19,-94 C22,-98 27,-96 28,-90 L29,-75 '
+    + 'C34,-69 34,-60 30,-54 '
+    + 'C43,-42 46,-20 42,-8 '
+    + 'C39,1 26,3 14,1 '
+    + 'C2,-1 -4,4 -13,2 '
+    + 'C-19,1 -20,-4 -20,-9 '
+    + 'C-24,-1 -35,2 -38,-7 '
+    + 'C-41,-18 -40,-34 -37,-46 '
+    + 'C-42,-54 -40,-69 -28,-76 '
+    + 'C-26,-78 -24,-79 -22,-78 Z';
+
+  // 兩隻前腳中間的分線 + 參考圖耳下小缺口線條
+  const pawLine = `<path d="M-20,-10 C-21,-17 -21,-23 -20,-26" fill="none" stroke="${st}" stroke-width="4.2" stroke-linecap="round"/>`;
+  const cheekTick = `<path d="M-27,-77 C-24,-79 -21,-79 -19,-77" fill="none" stroke="${f}" stroke-width="3.6" stroke-linecap="round"/>`
+    + `<path d="M-26,-72 C-29,-69 -31,-65 -31,-62" fill="none" stroke="${st}" stroke-width="3.4" stroke-linecap="round" opacity=".2"/>`;
+  const belly = c.belly ? `<ellipse cx="-8" cy="-28" rx="18" ry="20" fill="${c.belly}" opacity=".9"/>` : '';
+  const stripes = c.stripe
+    ? `<path d="M-5,-79 v7 M1,-80 v8 M7,-79 v7" stroke="${c.stripe}" stroke-width="2.6" stroke-linecap="round" fill="none"/>`
+      + `<path d="M35,-44 q-7,3 -12,0 M40,-32 q-8,3 -14,0 M41,-20 q-7,3 -12,0" stroke="${c.stripe}" stroke-width="2.8" fill="none" stroke-linecap="round"/>`
+    : '';
+
   return `<g class="cat-sit">`
-    + `<g class="tail"><path d="M22,-8 C54,-6 58,-40 42,-52" fill="none" stroke="${f}" stroke-width="9" stroke-linecap="round"/></g>`
-    + `<g class="body"><ellipse cx="0" cy="-26" rx="29" ry="27" fill="${f}"/>${belly}${bodyStripes}`
-    + `<ellipse cx="-12" cy="-4" rx="10" ry="5.5" fill="${f}"/><ellipse cx="12" cy="-4" rx="10" ry="5.5" fill="${f}"/></g>`
-    + `<g class="head">${headParts(uid, c, pose === 'petting' ? 'closed' : 'open')}</g></g>`;
+    + tail
+    + `<g class="body">`
+    + `<path d="${outline}" fill="${f}" stroke="${st}" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>`
+    + belly + stripes + pawLine + cheekTick
+    + `<g class="head">${faceMarks(c, eyes, -11, -59)}</g>`
+    + `</g></g>`;
 }
 
+/* ------------------------------ 蜷縮打瞌睡（同風格粗線條） ------------------------------ */
 function curlCat(uid, c, back) {
   const f = fillOf(uid, c);
+  const st = c.stroke;
   const stripes = c.stripe
-    ? `<path d="M-6,-28 q3,6 0,12 M4,-29 q3,6 0,13 M14,-27 q3,6 0,12" stroke="${c.stripe}" stroke-width="2" fill="none" stroke-linecap="round"/>` : '';
-  const earInner = back ? '' : `<polygon points="-32,-21 -32,-33 -25,-27" fill="${c.inner}"/><polygon points="-23,-27 -16,-32 -15,-22" fill="${c.inner}"/>`;
-  const face = back ? '' : `<path d="M-31,-14 q3,3.5 6,0 M-21,-14 q3,3.5 6,0" stroke="${c.eye}" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M-26.5,-9 h3 l-1.5,1.8z" fill="${c.nose}"/>`;
+    ? `<path d="M-2,-34 q3,7 0,14 M9,-34 q3,7 0,14 M20,-31 q3,6 0,12" stroke="${c.stripe}" stroke-width="2.8" fill="none" stroke-linecap="round"/>` : '';
+  const tail = `<g class="tail-c"><path d="M31,-8 C47,-5 47,-26 30,-25" fill="${f}" stroke="${st}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+  const body = `<path d="M-32,-8 C-40,-20 -34,-36 -16,-38 C4,-40 30,-38 35,-20 C38,-8 32,-1 14,0 C-4,1 -25,1 -32,-8 Z" fill="${f}" stroke="${st}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const ears = `<path d="M-34,-26 L-33,-41 C-32,-45 -27,-44 -25,-40 L-22,-34 L-16,-40 C-13,-43 -9,-41 -10,-36 L-11,-24" fill="${f}" stroke="${st}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const face = back ? '' : faceMarks(c, 'closed', -21, -18).replace(/r="3.4"/g, 'r="2.6"');
   return `<g class="cat-curl">`
-    + `<g class="tail-c"><path d="M30,-4 C50,-2 50,-27 28,-26" fill="none" stroke="${f}" stroke-width="8" stroke-linecap="round"/></g>`
-    + `<g class="curl-body"><ellipse cx="2" cy="-15" rx="34" ry="15" fill="${f}"/>${stripes}</g>`
-    + `<g class="curl-head"><polygon points="-35,-20 -34,-37 -24,-27" fill="${f}"/><polygon points="-24,-27 -14,-35 -13,-20" fill="${f}"/>${earInner}`
-    + `<circle cx="-24" cy="-14" r="14" fill="${f}"/>${face}</g>`
-    + `<path class="zz" d="M-8,-46 h8 l-8,8 h8" stroke="#9A929E" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
-    + `<path class="zz z2" d="M6,-58 h6 l-6,6 h6" stroke="#9A929E" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+    + tail
+    + `<g class="curl-body">${body}${stripes}${ears}${face}</g>`
+    + `<path class="zz" d="M-4,-52 h9 l-9,9 h9" stroke="#9A929E" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
+    + `<path class="zz z2" d="M10,-65 h7 l-7,7 h7" stroke="#9A929E" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>`;
 }
 
-/** 進食與互動的幾何特效：小愛心與波紋 */
+/* ------------------------------ 進食與互動特效 ------------------------------ */
 function fxParts(pose) {
   if (pose !== 'eating' && pose !== 'petting') return '';
-  const hearts = [[-24, -112, 0], [0, -122, 0.35], [24, -110, 0.7]].map(([x, y, d]) =>
+  const hearts = [[-28, -110, 0], [-6, -122, 0.35], [18, -110, 0.7]].map(([x, y, d]) =>
     `<g transform="translate(${x},${y})"><path class="heart" style="animation-delay:${d}s" d="M0,5 C-9,-3 -5,-10 0,-5 C5,-10 9,-3 0,5Z" fill="#9A929E"/></g>`).join('');
   if (pose === 'petting') return hearts;
-  const bowl = `<g class="bowl"><path d="M-52,-10 h28 l-4,10 h-20z" fill="#EEEEEC" stroke="#CFCFCB" stroke-width="1.5"/><ellipse cx="-38" cy="-10" rx="14" ry="3" fill="#C2B29F"/></g>`;
-  const ripple = `<circle class="ripple" cx="-38" cy="-10" r="9" fill="none" stroke="#9A929E" stroke-width="1.2"/><circle class="ripple r2" cx="-38" cy="-10" r="9" fill="none" stroke="#9A929E" stroke-width="1.2"/>`;
+  const bowl = `<g class="bowl"><path d="M-76,-11 h30 l-4,11 h-22z" fill="#EEEEEC" stroke="#1C1816" stroke-width="2.2" stroke-linejoin="round"/><ellipse cx="-61" cy="-11" rx="15" ry="3.5" fill="#C2B29F" stroke="#1C1816" stroke-width="1.8"/></g>`;
+  const ripple = `<circle class="ripple" cx="-61" cy="-11" r="9" fill="none" stroke="#9A929E" stroke-width="1.4"/><circle class="ripple r2" cx="-61" cy="-11" r="9" fill="none" stroke="#9A929E" stroke-width="1.4"/>`;
   return bowl + ripple + hearts;
 }
 
@@ -111,9 +164,9 @@ export function roomSvg({ catId, decor = [], pose = 'idle', uid = 'r' }) {
   const c = catOf(catId);
   const placed = DECOR_ORDER.filter((id) => decor.includes(id)).map((id) => DECOR[id].draw(uid)).join('');
   let cat;
-  if (pose === 'away') cat = `<g class="cat" transform="translate(70,152)">${curlCat(uid, c, true)}</g>`;
+  if (pose === 'away') cat = `<g class="cat" transform="translate(72,152)">${curlCat(uid, c, true)}</g>`;
   else if (pose === 'sleeping') cat = `<g class="cat" transform="translate(150,152)">${curlCat(uid, c, false)}</g>`;
-  else cat = `<g class="cat" transform="translate(150,152)">${sitCat(uid, c, pose)}<g class="fx">${fxParts(pose)}</g></g>`;
+  else cat = `<g class="cat" transform="translate(156,154)">${sitCat(uid, c, pose)}<g class="fx">${fxParts(pose)}</g></g>`;
   return `<svg class="room pose-${pose}" viewBox="0 0 320 200" role="img" aria-label="貓房">`
     + `<defs>${defsOf(uid, c)}</defs>`
     + '<rect width="320" height="200" fill="#F2F2F0"/><rect y="150" width="320" height="50" fill="#E9E9E6"/>'
@@ -127,7 +180,7 @@ export function roomSvg({ catId, decor = [], pose = 'idle', uid = 'r' }) {
 export function catHeadSvg(catId, size = 28) {
   const c = catOf(catId);
   const uid = 'h' + Math.random().toString(36).slice(2, 7);
-  return `<svg width="${size}" height="${size}" viewBox="-28 -98 56 56" aria-hidden="true"><defs>${defsOf(uid, c)}</defs>${headParts(uid, c, 'open')}</svg>`;
+  return `<svg width="${size}" height="${size}" viewBox="-34 -105 68 62" aria-hidden="true"><defs>${defsOf(uid, c)}</defs>${headParts(uid, c, 'open')}</svg>`;
 }
 
 export function decorIcon(id, size = 44) {

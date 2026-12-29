@@ -1,7 +1,7 @@
 import { h, ico, fmt, round1, field, numInput, textInput, toast, withBusy, openSheet, confirmDialog, backRow, pageTitle } from '../ui.js';
 import * as api from '../api.js';
 import { cfg, MEALS, NUT } from '../config.js';
-import { session } from '../store.js';
+import { session, appendDayLogs } from '../store.js';
 import { todayStr, nowHm, guessMeal } from '../calc.js';
 import { navigate } from '../router.js';
 import { pickImage, compress } from '../image.js';
@@ -52,7 +52,8 @@ function home() {
 /* ============================== 儲存紀錄 ============================== */
 async function saveLogs(items, after) {
   const payload = items.map((i) => ({ date: ctx.date, time: nowHm(), meal_type: ctx.meal, ...i }));
-  await withBusy(api.call('logs_add', { items: payload }), '儲存中');
+  const r = await withBusy(api.call('logs_add', { items: payload }), '儲存中');
+  if (r && r.items) appendDayLogs(ctx.date, r.items);
   toast(`已加入${ctx.meal}（${items.length} 筆）`);
   session.date = ctx.date;
   navigate('today', { date: ctx.date });

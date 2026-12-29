@@ -1,7 +1,7 @@
 import { h, fmt, withBusy, toast } from '../ui.js';
 import * as api from '../api.js';
 import { cfg, DAY_SHORT } from '../config.js';
-import { getSettings } from '../store.js';
+import { getSettings, getTrendsCache, setTrendsCache } from '../store.js';
 import { todayStr, addDays, parseDate, sumLogs, targetsForDay, targetsFromMeta, hasTargets } from '../calc.js';
 import { barChart, weightChart } from '../charts.js';
 
@@ -16,18 +16,28 @@ async function mount(el) {
 
 async function load() {
   if (!root) return;
-  root.replaceChildren(h('h1', { class: 'page-title' }, '趨勢'), h('div', { class: 'skeleton' }), h('div', { class: 'skeleton' }));
   if (!cfg.ready()) { root.replaceChildren(h('div', { class: 'card muted' }, '請先到「設定」完成連線。')); return; }
+  const curRange = range;
+  const end = todayStr();
+  const start = addDays(end, -(curRange - 1));
+  const cached = getTrendsCache(curRange);
+  if (cached && cached.start === start && cached.end === end) {
+    render(start, end, cached.logs, cached.metas);
+  } else {
+    root.replaceChildren(h('h1', { class: 'page-title' }, '趨勢'), h('div', { class: 'skeleton' }), h('div', { class: 'skeleton' }));
+  }
   try {
-    const end = todayStr();
-    const start = addDays(end, -(range - 1));
     const [logs, metas] = await Promise.all([
       api.call('logs_list', { from: start, to: end }),
       api.call('meta_range', { from: addDays(start, -6), to: end })
     ]);
+    setTrendsCache(curRange, { start, end, logs, metas });
+    if (!root || range !== curRange) return;
     render(start, end, logs, metas);
   } catch (e) {
-    root.replaceChildren(h('div', { class: 'card stack' }, h('p', { class: 'warn-text' }, api.friendly(e)),
+    if (!root || range !== curRange) return;
+    if (cached) toast('背景更新失敗：' + api.friendly(e), 'error');
+    else root.replaceChildren(h('div', { class: 'card stack' }, h('p', { class: 'warn-text' }, api.friendly(e)),
       h('button', { class: 'btn ghost', onClick: load }, '重新載入')));
   }
 }

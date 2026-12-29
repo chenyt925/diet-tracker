@@ -3,6 +3,7 @@ import { cfg } from './config.js';
 import { defaultSettings, todayStr } from './calc.js';
 
 const KEY = 'dc_settings_v1';
+const DATA_KEY = 'dc_cache_v1';
 
 /** 跨頁面暫存狀態（目前檢視日期） */
 export const session = { date: todayStr() };
@@ -56,4 +57,65 @@ export async function pullSettings() {
     }
   } catch (e) { /* 離線時忽略 */ }
   return false;
+}
+
+/* ============================== 本機資料快取（SWR） ============================== */
+let cache = null;
+function loadCache() {
+  if (cache) return cache;
+  try { cache = JSON.parse(localStorage.getItem(DATA_KEY)) || {}; } catch (e) { cache = {}; }
+  cache.logs = cache.logs || {};
+  cache.meta = cache.meta || {};
+  cache.trends = cache.trends || {};
+  return cache;
+}
+function persistCache() {
+  try {
+    // 僅保留最近 30 天每日快取，避免超過 localStorage 上限
+    const c = loadCache();
+    const dates = Object.keys(c.logs).sort();
+    if (dates.length > 30) {
+      dates.slice(0, dates.length - 30).forEach((d) => { delete c.logs[d]; delete c.meta[d]; });
+    }
+    localStorage.setItem(DATA_KEY, JSON.stringify(c));
+  } catch (e) { /* ignore quota errors */ }
+}
+
+export function getDayCache(date) {
+  const c = loadCache();
+  if (!Object.prototype.hasOwnProperty.call(c.logs, date)) return null;
+  return { date, logs: c.logs[date] || [], meta: c.meta[date] || null };
+}
+
+export function setDayCache(date, logs, meta) {
+  const c = loadCache();
+  c.logs[date] = logs || [];
+  c.meta[date] = meta || null;
+  persistCache();
+}
+
+export function appendDayLogs(date, newItems) {
+  if (!newItems || !newItems.length) return;
+  const c = loadCache();
+  if (Object.prototype.hasOwnProperty.call(c.logs, date)) {
+    c.logs[date] = [...c.logs[date], ...newItems];
+    persistCache();
+  }
+}
+
+export function setDayMeta(date, meta) {
+  const c = loadCache();
+  c.meta[date] = meta || null;
+  persistCache();
+}
+
+export function getTrendsCache(range) {
+  const c = loadCache();
+  return c.trends[range] || null;
+}
+
+export function setTrendsCache(range, data) {
+  const c = loadCache();
+  c.trends[range] = data;
+  persistCache();
 }

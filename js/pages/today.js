@@ -1,7 +1,7 @@
 import { h, ico, fmt, round1, field, numInput, textInput, toast, withBusy, openSheet, confirmDialog } from '../ui.js';
 import * as api from '../api.js';
 import { cfg, MEALS, DAY_TYPES, NUT } from '../config.js';
-import { getSettings, session } from '../store.js';
+import { getSettings, session, getDayCache, setDayCache, setDayMeta } from '../store.js';
 import {
   todayStr, addDays, labelDate, sumLogs, targetsForDay, toMetaFields, targetsFromMeta, hasTargets
 } from '../calc.js';
@@ -22,12 +22,29 @@ async function mount(el, params) {
 async function refresh() {
   if (!root) return;
   if (!cfg.ready()) { root.replaceChildren(setupNotice()); return; }
-  root.replaceChildren(h('div', { class: 'skeleton' }), h('div', { class: 'skeleton' }), h('div', { class: 'skeleton' }));
-  try {
-    await loadData();
+  const date = session.date;
+  const cached = getDayCache(date);
+  if (cached) {
+    S = { date, logs: cached.logs, meta: cached.meta };
     render();
+  } else {
+    root.replaceChildren(h('div', { class: 'skeleton' }), h('div', { class: 'skeleton' }), h('div', { class: 'skeleton' }));
+  }
+  try {
+    const prevSig = S && S.date === date ? JSON.stringify({ logs: S.logs, meta: S.meta }) : '';
+    const loaded = await loadData(date);
+    if (!root || session.date !== date) return;
+    S = loaded;
+    if (!cached || JSON.stringify({ logs: S.logs, meta: S.meta }) !== prevSig) {
+      // 若使用者正在輸入體重，避免背景更新搶走焦點
+      const active = document.activeElement;
+      const typing = active && active.tagName === 'INPUT' && root.contains(active);
+      if (!typing) render();
+    }
   } catch (e) {
-    root.replaceChildren(errorView(e));
+    if (!root || session.date !== date) return;
+    if (cached) toast('背景更新失敗：' + api.friendly(e), 'error');
+    else root.replaceChildren(errorView(e));
   }
 }
 
@@ -44,18 +61,19 @@ function errorView(e) {
     h('button', { class: 'btn ghost', onClick: refresh }, '重新載入'));
 }
 
-async function loadData() {
-  const date = session.date;
+async function loadData(date) {
   const [logs, meta] = await Promise.all([
     api.call('logs_list', { from: date, to: date }),
     api.call('meta_get', { date })
   ]);
-  S = { date, logs, meta };
+  let finalMeta = meta;
   // 今日首次開啟：寫入當日模式與目標快照
   if (!meta && date === todayStr()) {
     const t = targetsForDay(getSettings(), '休息日');
-    S.meta = await api.call('meta_save', { date, day_type: '休息日', ...toMetaFields(t) });
+    finalMeta = await api.call('meta_save', { date, day_type: '休息日', ...toMetaFields(t) });
   }
+  setDayCache(date, logs, finalMeta);
+  return { date, logs, meta: finalMeta };
 }
 
 const dayType = () => (S.meta && S.meta.day_type) || '休息日';
@@ -67,9 +85,11 @@ const hideWarn = () => dayType() === 'Cheat Day' && getSettings().cheat.hideWarn
 
 /** 寫入每日狀態；若該日尚無資料，同步帶入目前模式與目標快照 */
 async function metaSave(extra) {
+  const date = S.date;
   const snap = S.meta && hasTargets(S.meta) ? {} : { day_type: dayType(), ...toMetaFields(targets()) };
-  const saved = await api.call('meta_save', { date: S.date, ...snap, ...extra });
-  S.meta = saved;
+  const saved = await api.call('meta_save', { date, ...snap, ...extra });
+  setDayMeta(date, saved);
+  if (S && S.date === date) S.meta = saved;
   return saved;
 }
 
@@ -104,11 +124,20 @@ function modeSwitch() {
 
 async function switchMode(t) {
   if (t === dayType()) return;
+  const prev = S.meta;
+  const tg = targetsForDay(getSettings(), t);
+  const nextMeta = { ...(S.meta || { date: S.date }), day_type: t, ...toMetaFields(tg) };
+  S.meta = nextMeta;
+  setDayMeta(S.date, nextMeta);
+  render();
   try {
-    const tg = targetsForDay(getSettings(), t);
-    await withBusy(metaSave({ day_type: t, ...toMetaFields(tg) }), '切換模式');
+    await metaSave({ day_type: t, ...toMetaFields(tg) });
+  } catch (e) {
+    S.meta = prev;
+    setDayMeta(S.date, prev);
     render();
-  } catch (e) { toast(api.friendly(e), 'error'); }
+    toast(api.friendly(e), 'error');
+  }
 }
 
 function summaryCard() {
@@ -172,9 +201,11 @@ function waterCard() {
 
 async function changeWater(v) {
   const prev = S.meta;
-  S.meta = { ...(S.meta || {}), water_ml: v };
+  const next = { ...(S.meta || { date: S.date }), water_ml: v };
+  S.meta = next;
+  setDayMeta(S.date, next);
   render();
-  try { await metaSave({ water_ml: v }); render(); } catch (e) { S.meta = prev; render(); toast(api.friendly(e), 'error'); }
+  try { await metaSave({ water_ml: v }); } catch (e) { S.meta = prev; setDayMeta(S.date, prev); render(); toast(api.friendly(e), 'error'); }
 }
 
 function weightCard() {
@@ -216,8 +247,14 @@ async function copyYesterday(meal) {
   try {
     const r = await withBusy(api.call('logs_copy_meal', { fromDate: addDays(S.date, -1), toDate: S.date, meal_type: meal }), '複製中');
     if (!r.count) { toast(`前一天沒有${meal}紀錄`); return; }
+    if (r.items && r.items.length) {
+      S.logs = [...S.logs, ...r.items];
+      setDayCache(S.date, S.logs, S.meta);
+      render();
+    } else {
+      await refresh();
+    }
     toast(`已複製 ${r.count} 筆`);
-    await refresh();
   } catch (e) { toast(api.friendly(e), 'error'); }
 }
 
@@ -280,14 +317,23 @@ function editLog(l) {
       h('button', {
         class: 'btn ghost', onClick: async () => {
           if (!(await confirmDialog('確定刪除這筆紀錄？', '刪除'))) return;
-          try { await withBusy(api.call('logs_delete', { id: l.id }), '刪除中'); s.close(); await refresh(); } catch (e) { toast(api.friendly(e), 'error'); }
+          try {
+            await withBusy(api.call('logs_delete', { id: l.id }), '刪除中');
+            S.logs = S.logs.filter((x) => x.id !== l.id);
+            setDayCache(S.date, S.logs, S.meta);
+            s.close();
+            render();
+          } catch (e) { toast(api.friendly(e), 'error'); }
         }
       }, '刪除'),
       h('button', {
         class: 'btn', onClick: async () => {
           try {
-            await withBusy(api.call('logs_update', { ...cur, servings: sv }), '儲存中');
-            s.close(); await refresh();
+            const updated = await withBusy(api.call('logs_update', { ...cur, servings: sv }), '儲存中');
+            S.logs = S.logs.map((x) => (x.id === l.id ? updated : x));
+            setDayCache(S.date, S.logs, S.meta);
+            s.close();
+            render();
           } catch (e) { toast(api.friendly(e), 'error'); }
         }
       }, '儲存'))

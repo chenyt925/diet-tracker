@@ -93,6 +93,147 @@
   100% { transform: translateX(0); }
 }
 
+/* 四種動作分層 SVG 共用基礎設定與精準旋轉軸心動畫 */
+.cat-svg {
+  overflow: visible;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.cat-svg .cat-body {
+  fill: var(--cat-fill, #FFFFFF);
+  transition: fill 0.3s ease;
+}
+.cat-svg .cat-line {
+  fill: var(--cat-stroke, #32201C);
+}
+.cat-svg .cat-eye-white {
+  fill: #FFFFFF;
+}
+
+/* 0. 坐姿 (.cat-sitting)：眨眼 + 搖尾巴 */
+.cat-sitting .cat-tail {
+  transform-box: fill-box;
+  transform-origin: 72.5% 16.1%;
+  animation: cat-tail-idle 3.8s ease-in-out infinite;
+}
+.cat-sitting.is-happy .cat-tail {
+  animation: cat-tail-happy 0.6s ease-in-out 2;
+}
+.cat-sitting .cat-eyes {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: cat-blink 4.6s ease-in-out infinite;
+}
+
+/* 1. 大字趴姿 (.cat-sploot)：眨眼 + 搖尾巴 */
+.cat-sploot .cat-tail {
+  transform-box: fill-box;
+  transform-origin: 32.0% 71.0%;
+  animation: sploot-tail-idle 3.4s ease-in-out infinite;
+}
+.cat-sploot.is-happy .cat-tail {
+  animation: sploot-tail-happy 0.4s ease-in-out 3;
+}
+.cat-sploot .cat-eyes {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: cat-blink 4.8s ease-in-out infinite;
+}
+
+/* 2. 蜷縮側睡 (.cat-sleeping)：動耳朵 + 輕拍尾巴 */
+.cat-sleeping .cat-ear {
+  transform-box: fill-box;
+  transform-origin: 50.8% 74.0%;
+  animation: ear-twitch-idle 6.2s ease-in-out infinite;
+}
+.cat-sleeping .cat-tail {
+  transform-box: fill-box;
+  transform-origin: 9.1% 33.3%;
+  animation: sleeping-tail-idle 4.5s ease-in-out infinite;
+}
+.cat-sleeping.is-happy .cat-ear {
+  animation: ear-twitch-happy 0.45s ease-in-out 2;
+}
+.cat-sleeping.is-happy .cat-tail {
+  animation: sleeping-tail-happy 0.55s ease-in-out 2;
+}
+
+/* 3. 背影蜷縮 (.cat-back)：動左耳 + 晃捲尾 */
+.cat-back .cat-ear {
+  transform-box: fill-box;
+  transform-origin: 49.2% 70.0%;
+  animation: ear-twitch-idle 5.5s ease-in-out infinite;
+}
+.cat-back .cat-tail {
+  transform-box: fill-box;
+  transform-origin: 14.0% 77.9%;
+  animation: back-tail-idle 4.0s ease-in-out infinite;
+}
+.cat-back.is-happy .cat-ear {
+  animation: ear-twitch-happy 0.45s ease-in-out 2;
+}
+.cat-back.is-happy .cat-tail {
+  animation: back-tail-happy 0.55s ease-in-out 2;
+}
+
+@keyframes cat-tail-idle {
+  0%, 100% { transform: rotate(0deg); }
+  35%      { transform: rotate(5deg); }
+  70%      { transform: rotate(-4deg); }
+}
+@keyframes cat-tail-happy {
+  0%, 100% { transform: rotate(0deg); }
+  25%      { transform: rotate(7deg); }
+  65%      { transform: rotate(-6deg); }
+}
+@keyframes sploot-tail-idle {
+  0%, 100% { transform: rotate(0deg); }
+  35%      { transform: rotate(8deg); }
+  70%      { transform: rotate(-7deg); }
+}
+@keyframes sploot-tail-happy {
+  0%, 100% { transform: rotate(0deg); }
+  25%      { transform: rotate(12deg); }
+  70%      { transform: rotate(-10deg); }
+}
+@keyframes sleeping-tail-idle {
+  0%, 100% { transform: rotate(0deg); }
+  45%      { transform: rotate(-2.8deg); }
+  75%      { transform: rotate(1.5deg); }
+}
+@keyframes sleeping-tail-happy {
+  0%, 100% { transform: rotate(0deg); }
+  45%      { transform: rotate(-4deg); }
+  80%      { transform: rotate(2deg); }
+}
+@keyframes back-tail-idle {
+  0%, 100% { transform: rotate(0deg); }
+  40%      { transform: rotate(4deg); }
+  75%      { transform: rotate(-3deg); }
+}
+@keyframes back-tail-happy {
+  0%, 100% { transform: rotate(0deg); }
+  35%      { transform: rotate(5.5deg); }
+  70%      { transform: rotate(-4deg); }
+}
+@keyframes ear-twitch-idle {
+  0%, 76%, 86%, 100% { transform: rotate(0deg); }
+  79%                { transform: rotate(-9deg); }
+  82%                { transform: rotate(3deg); }
+  84%                { transform: rotate(-5deg); }
+}
+@keyframes ear-twitch-happy {
+  0%, 100% { transform: rotate(0deg); }
+  35%      { transform: rotate(-10deg); }
+  70%      { transform: rotate(4deg); }
+}
+@keyframes cat-blink {
+  0%, 44%, 48%, 92%, 96%, 100% { transform: scaleY(1); }
+  46%                          { transform: scaleY(0.08); }
+  94%                          { transform: scaleY(0.08); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .room * { animation: none !important; }
+  .room *, .cat-svg .cat-tail, .cat-svg .cat-eyes, .cat-svg .cat-ear { animation: none !important; }
 }

@@ -5,6 +5,7 @@ import { applyEarned } from './store.js';
 export function notifyEarned(res) {
   if (res && res.earned_points > 0) {
     applyEarned(res.earned_points);
+    try { sessionStorage.setItem('dc_cat_happy', '1'); } catch (e) { /* ignore */ }
     toast(`${res.point_reason}  +${res.earned_points} 積分`, 'info', 2500);
   }
 }

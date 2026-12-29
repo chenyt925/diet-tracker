@@ -31,6 +31,11 @@ async function mount(el) {
   const cached = getPetCache();
   if (cached) { st = cached; pose = restingPose(st); render(); }
   else root.replaceChildren(pageTitle('貓房'), h('div', { class: 'skeleton' }), h('div', { class: 'skeleton' }));
+  // 完成飲食紀錄／喝水打卡後進入貓房，播放一次開心搖尾
+  if (sessionStorage.getItem('dc_cat_happy') === '1') {
+    sessionStorage.removeItem('dc_cat_happy');
+    setTimeout(() => triggerHappy(1200), 80);
+  }
   try {
     const s = await api.call('getPetState');
     setPetCache(s);
@@ -82,12 +87,31 @@ function sceneCard() {
       bar('好感度', next ? `${st.affection} / ${next}` : `${st.affection}（已達最高等級）`, affPct, 'var(--fiber)')));
 }
 
+function triggerHappy(ms = 1200) {
+  const el = sceneHost && sceneHost.querySelector('.cat-svg');
+  if (!el) return;
+  el.classList.remove('is-happy');
+  void el.getBoundingClientRect(); // 重新觸發動畫
+  el.classList.add('is-happy');
+  setTimeout(() => { if (el.isConnected) el.classList.remove('is-happy'); }, ms);
+}
+
 function petCat() {
   if (busy || pose === 'petting') return;
   clearTimeout(timer);
+  const base = st ? restingPose(st) : 'idle';
+  // 睡覺／背影／大字趴姿點擊時原地開心抖耳＋搖尾，不切換造型
+  if (base !== 'idle') {
+    phrase = PHRASES[Math.floor(Math.random() * PHRASES.length)];
+    if (statusEl) statusEl.textContent = phrase;
+    triggerHappy(1200);
+    timer = setTimeout(() => { phrase = ''; if (statusEl && st) statusEl.textContent = statusText(st, pose); }, 1900);
+    return;
+  }
   pose = 'petting';
   phrase = PHRASES[Math.floor(Math.random() * PHRASES.length)];
   updateScene();
+  triggerHappy(1200);
   timer = setTimeout(() => {
     pose = st ? restingPose(st) : 'idle';
     phrase = '';

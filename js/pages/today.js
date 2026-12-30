@@ -4,6 +4,7 @@ import { cfg, MEALS, DAY_TYPES, NUT } from '../config.js';
 import { getSettings, session, getDayCache, setDayCache, setDayMeta, getPetCache, setPetCache } from '../store.js';
 import { catHeadSvg } from '../pet.js';
 import { notifyEarned, stripEarned } from '../points.js';
+import { connectMiScale } from '../scale.js';
 import {
   todayStr, addDays, labelDate, sumLogs, targetsForDay, toMetaFields, targetsFromMeta, hasTargets
 } from '../calc.js';
@@ -245,15 +246,87 @@ async function changeWater(v) {
 function weightCard() {
   const w = S.meta && S.meta.weight_kg !== '' && S.meta.weight_kg !== undefined ? S.meta.weight_kg : '';
   const input = numInput(w, { step: '0.1' });
-  const save = async () => {
-    const v = input.value === '' ? '' : Number(input.value);
-    try { await metaSave({ weight_kg: v }); toast('體重已儲存'); } catch (e) { toast(api.friendly(e), 'error'); }
+  const save = async (val, fromScale = false) => {
+    const v = val !== undefined ? val : (input.value === '' ? '' : Number(input.value));
+    try {
+      await metaSave({ weight_kg: v });
+      if (fromScale) {
+        try { sessionStorage.setItem('dc_cat_happy', '1'); } catch (e) { /* ignore */ }
+        toast(`已從體重計記錄：${v} kg`);
+      } else {
+        toast('體重已儲存');
+      }
+    } catch (e) { toast(api.friendly(e), 'error'); }
   };
-  input.addEventListener('change', save);
+  input.addEventListener('change', () => save());
+
+  const btBtn = h('button', {
+    class: 'icon-btn bordered',
+    type: 'button',
+    title: '藍牙讀取小米體重計',
+    'aria-label': '藍牙讀取小米體重計',
+    onClick: () => openScaleSheet((kg) => {
+      input.value = kg;
+      save(kg, true);
+    }),
+    html: ico('bluetooth', 18).innerHTML
+  });
+
   return h('div', { class: 'card' },
     h('div', { class: 'card-title row' }, ico('scale', 16), '晨起體重'),
-    h('div', { class: 'row' }, h('div', { class: 'grow' }, input), h('span', { class: 'muted' }, 'kg')),
-    h('div', { class: 'hint', style: 'margin-top:8px' }, '輸入後自動儲存'));
+    h('div', { class: 'row' },
+      h('div', { class: 'grow' }, input),
+      h('span', { class: 'muted small' }, 'kg'),
+      btBtn),
+    h('div', { class: 'hint', style: 'margin-top:8px' }, '輸入自動儲存或點藍牙讀取'));
+}
+
+function openScaleSheet(onApply) {
+  if (!navigator.bluetooth) {
+    toast('此瀏覽器不支援網頁藍牙，請改用 Android Chrome 或手動輸入', 'error', 3600);
+    return;
+  }
+  let latest = null;
+  let applied = false;
+  let handle = null;
+
+  const statusEl = h('div', { class: 'note-box' }, '準備搜尋小米體重計（一代）');
+  const valEl = h('div', { class: 'big-num', style: 'text-align:center;margin:14px 0 4px' }, '--.--', h('span', { class: 'big-unit' }, 'kg'));
+  const applyBtn = h('button', { class: 'btn', disabled: true }, '套用目前數字');
+  const cancelBtn = h('button', { class: 'btn ghost' }, '取消');
+
+  const s = openSheet('藍牙讀取小米體重計', [
+    statusEl,
+    valEl,
+    h('div', { class: 'hint', style: 'text-align:center;margin-bottom:6px' }, '請先輕踩體重計讓螢幕亮起，穩定後將自動鎖定'),
+    h('div', { class: 'grid2' }, cancelBtn, applyBtn)
+  ], {
+    onClose: () => { if (handle) handle.cancel(); }
+  });
+
+  const finalize = (kg) => {
+    if (applied) return;
+    applied = true;
+    onApply(kg);
+    setTimeout(() => s.close(), 650);
+  };
+
+  applyBtn.addEventListener('click', () => {
+    if (latest === null) return;
+    if (handle) handle.cancel();
+    finalize(latest);
+  });
+  cancelBtn.addEventListener('click', () => s.close());
+
+  handle = connectMiScale({
+    onStatus: (msg) => { statusEl.textContent = msg; },
+    onReading: (kg) => {
+      latest = kg;
+      valEl.replaceChildren(kg.toFixed(2), h('span', { class: 'big-unit' }, 'kg'));
+      applyBtn.disabled = false;
+    },
+    onFinal: (kg) => finalize(kg)
+  });
 }
 
 function mealSection(meal) {

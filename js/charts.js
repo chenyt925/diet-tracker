@@ -41,14 +41,14 @@ export function barChart(days, { height = 180 } = {}) {
  * pts: [{ lab, raw: number|null, ma: number|null }]
  */
 export function weightChart(pts, { height = 180 } = {}) {
-  const padL = 36, padR = 8, padT = 12, padB = 22;
+  const padL = 36, padR = 6, padT = 12, padB = 22;
   const iw = W - padL - padR, ih = height - padT - padB;
   const vals = pts.flatMap((p) => [p.raw, p.ma]).filter((v) => v !== null && v !== undefined);
   if (!vals.length) return '<div class="empty">尚無體重資料</div>';
   let lo = Math.min(...vals) - 0.5, hi = Math.max(...vals) + 0.5;
   if (hi - lo < 2) { const m = (hi + lo) / 2; lo = m - 1; hi = m + 1; }
-  const step = pts.length > 1 ? iw / (pts.length - 1) : 0;
-  const x = (i) => padL + (pts.length > 1 ? i * step : iw / 2);
+  const bw = iw / pts.length;
+  const x = (i) => padL + (i + 0.5) * bw;
   const y = (v) => padT + ih - ((v - lo) / (hi - lo)) * ih;
   let s = `<svg viewBox="0 0 ${W} ${height}" role="img">`;
   [0, 0.5, 1].forEach((f) => {

@@ -33,6 +33,13 @@ function home() {
     class: 'chip' + (m === ctx.meal ? ' active' : ''),
     onClick: (e) => { ctx.meal = m; chips.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c.textContent === m)); }
   }, m)));
+  const searchI = h('input', { type: 'search', placeholder: '搜尋個人庫或線上資料庫（如：乳清、雞胸肉）' });
+  const goSearch = () => {
+    const val = searchI.value.trim();
+    if (!needCfg()) return;
+    viewLibrary({ q: val, source: 'local' });
+  };
+  searchI.addEventListener('keydown', (e) => { if (e.key === 'Enter') goSearch(); });
   const method = (icn, title, desc, fn) => h('button', { class: 'method', onClick: () => { if (needCfg()) fn(); } },
     ico(icn, 22), h('div', { class: 'm-t' }, title), h('div', { class: 'm-d' }, desc));
   show(
@@ -40,13 +47,16 @@ function home() {
     h('div', { class: 'card stack' },
       field('餐別', chips),
       field('日期', dateI)),
+    h('div', { class: 'row', style: 'margin-top:12px' },
+      h('div', { class: 'grow' }, searchI),
+      h('button', { class: 'btn', type: 'button', onClick: goSearch }, ico('search', 16), '搜尋')),
     h('div', { class: 'section-title' }, '選擇輸入方式'),
     h('div', { class: 'method-grid' },
       method('barcode', '掃條碼', '包裝食品，三層查詢', viewBarcode),
       method('camera', '拍營養標示', '無條碼或超商鮮食', () => viewLabel({})),
       method('utensils', '外食估算', '拍餐點或文字描述', viewEatOut),
       method('chef', '自煮食材', '拍食材，依克數換算', viewCook),
-      method('book', '個人食物庫', '搜尋單品與套餐', viewLibrary),
+      method('book', '食物庫搜尋', '個人庫與線上資料庫', () => viewLibrary()),
       method('pencil', '手動輸入', '自行填寫數值', () => foodForm({ source: '手動', per: zero(), servings: 1, saveDb: false }, home))));
 }
 
@@ -445,22 +455,113 @@ function cookEditor(r) {
     }, '加入' + ctx.meal));
 }
 
-/* ============================== 個人食物庫 ============================== */
-function viewLibrary() {
+/* ============================== 個人食物庫 & 線上資料庫 ============================== */
+function parseOffProduct(p) {
+  const n = (p && p.nutriments) || {};
+  const kcal = (suf) => (n[`energy-kcal_${suf}`] !== undefined ? Number(n[`energy-kcal_${suf}`]) : (n[`energy_${suf}`] !== undefined ? Number(n[`energy_${suf}`]) / 4.184 : undefined));
+  const make = (suf) => {
+    const cal = kcal(suf);
+    const pr = n[`proteins_${suf}`], ca = n[`carbohydrates_${suf}`], fa = n[`fat_${suf}`], fi = n[`fiber_${suf}`];
+    if (cal === undefined || isNaN(cal) || (pr === undefined && ca === undefined && fa === undefined)) return null;
+    return { calories: round1(cal), protein: round1(pr || 0), carbs: round1(ca || 0), fat: round1(fa || 0), fiber: round1(fi || 0) };
+  };
+  const serv = make('serving'), per100 = make('100g');
+  const bases = [];
+  if (serv) bases.push({ label: '每份', per: serv, serving_size: p.serving_size || '1 份' });
+  if (per100) bases.push({ label: '每100g', per: per100, serving_size: '100g' });
+  if (!bases.length) return null;
+  return {
+    food_name: p.product_name || '未命名商品',
+    brand: p.brands || '',
+    barcode: p.code || '',
+    serving_size: bases[0].serving_size,
+    per: bases[0].per,
+    bases,
+    servings: 1
+  };
+}
+
+async function searchOff(term) {
+  const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(term)}&search_simple=1&action=process&json=1&page_size=20&fields=code,product_name,brands,serving_size,nutriments`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const j = await res.json();
+  return (j.products || []).map(parseOffProduct).filter(Boolean);
+}
+
+function viewLibrary({ q: initQ = '', source: initSource = 'local' } = {}) {
+  let source = initSource;
   let type = '';
   let timer = null;
-  const q = h('input', { type: 'search', placeholder: '搜尋名稱、品牌或條碼' });
+  let seq = 0;
+
+  const q = h('input', { type: 'search', value: initQ, placeholder: '搜尋名稱、品牌或條碼' });
   const listEl = h('div', { class: 'list' });
-  const seg = h('div', { class: 'seg' }, [['', '全部'], ['單品', '單品'], ['套餐', '套餐']].map(([v, l]) =>
-    h('button', { class: v === type ? 'active' : '', onClick: () => { type = v; seg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.textContent === l)); load(); } }, l)));
+  const srcSeg = h('div', { class: 'seg' }, [['local', '個人食物庫'], ['online', '線上資料庫']].map(([v, l]) =>
+    h('button', {
+      class: v === source ? 'active' : '',
+      onClick: () => {
+        source = v;
+        srcSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.textContent === l));
+        typeSeg.classList.toggle('hidden', source !== 'local');
+        load();
+      }
+    }, l)));
+  const typeSeg = h('div', { class: 'chips' + (source !== 'local' ? ' hidden' : '') }, [['', '全部'], ['單品', '單品'], ['套餐', '套餐']].map(([v, l]) =>
+    h('button', {
+      class: 'chip' + (v === type ? ' active' : ''),
+      onClick: () => {
+        type = v;
+        typeSeg.querySelectorAll('.chip').forEach((b) => b.classList.toggle('active', b.textContent === l));
+        load();
+      }
+    }, l)));
 
   async function load() {
+    const mySeq = ++seq;
+    const term = q.value.trim();
+    if (source === 'online') {
+      if (!term) {
+        listEl.replaceChildren(h('div', { class: 'empty' }, '請輸入關鍵字以搜尋 Open Food Facts 資料庫'));
+        return;
+      }
+      listEl.replaceChildren(h('div', { class: 'empty' }, '搜尋線上資料庫中'));
+      try {
+        const rows = await searchOff(term);
+        if (mySeq !== seq) return;
+        listEl.replaceChildren(...(rows.length ? rows.map(offRow) : [h('div', { class: 'empty' }, '線上資料庫查無含營養數值的商品')]));
+      } catch (e) {
+        if (mySeq !== seq) return;
+        listEl.replaceChildren(h('div', { class: 'empty warn-text' }, '線上搜尋失敗，請稍後再試'));
+      }
+      return;
+    }
+
     listEl.replaceChildren(h('div', { class: 'empty' }, '載入中'));
     try {
-      const rows = await api.call('food_search', { q: q.value, item_type: type });
-      listEl.replaceChildren(...(rows.length ? rows.map(foodRow) : [h('div', { class: 'empty' }, '沒有符合的項目')]));
-    } catch (e) { listEl.replaceChildren(h('div', { class: 'empty warn-text' }, api.friendly(e))); }
+      const rows = await api.call('food_search', { q: term, item_type: type });
+      if (mySeq !== seq) return;
+      if (rows.length) listEl.replaceChildren(...rows.map(foodRow));
+      else {
+        listEl.replaceChildren(h('div', { class: 'empty stack' },
+          h('span', null, '個人食物庫沒有符合的項目'),
+          term ? h('button', {
+            class: 'btn ghost sm',
+            style: 'margin:0 auto',
+            onClick: () => {
+              source = 'online';
+              srcSeg.querySelectorAll('button').forEach((b, i) => b.classList.toggle('active', i === 1));
+              typeSeg.classList.add('hidden');
+              load();
+            }
+          }, '改搜線上資料庫') : null));
+      }
+    } catch (e) {
+      if (mySeq !== seq) return;
+      listEl.replaceChildren(h('div', { class: 'empty warn-text' }, api.friendly(e)));
+    }
   }
+
   function foodRow(f) {
     return h('div', { class: 'item' },
       h('button', { class: 'grow', style: 'background:none;border:0;text-align:left;padding:0', onClick: () => pick(f) },
@@ -474,12 +575,32 @@ function viewLibrary() {
         }
       }));
   }
+
+  function offRow(item) {
+    const p = item.per;
+    return h('button', {
+      class: 'item',
+      onClick: () => foodForm({
+        ...item,
+        source: 'OpenFoodFacts',
+        saveDb: false,
+        note: '資料來自 Open Food Facts（群眾建檔），請核對營養標示後再送出。'
+      }, () => viewLibrary({ q: q.value.trim(), source: 'online' }))
+    },
+      h('div', { class: 'grow' },
+        h('div', { class: 't' }, item.food_name, item.brand ? h('span', { class: 'muted small' }, `  ${item.brand}`) : null),
+        h('div', { class: 's' }, `${item.serving_size}　蛋白質 ${fmt(p.protein, 1)}　碳水 ${fmt(p.carbs, 1)}　脂肪 ${fmt(p.fat, 1)}`)),
+      h('div', { class: 'k' }, fmt(p.calories), h('span', { class: 'muted small' }, ' kcal')));
+  }
+
   function pick(f) {
     if (f.item_type === '套餐') return comboSheet(f);
-    foodForm({ food_name: f.food_name, brand: f.brand, barcode: f.barcode, serving_size: f.serving_size, per: pickNut(f), servings: 1, source: '個人庫' }, viewLibrary);
+    foodForm({ food_name: f.food_name, brand: f.brand, barcode: f.barcode, serving_size: f.serving_size, per: pickNut(f), servings: 1, source: '個人庫' }, () => viewLibrary({ q: q.value.trim(), source: 'local' }));
   }
-  q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, 300); });
-  show(backRow('個人食物庫', home), q, h('div', { style: 'height:8px' }), seg, h('div', { style: 'height:8px' }), listEl);
+
+  q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, 350); });
+  q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(timer); load(); } });
+  show(backRow('搜尋食物', home), q, h('div', { style: 'height:8px' }), srcSeg, h('div', { style: 'height:8px' }), typeSeg, h('div', { style: 'height:8px' }), listEl);
   load();
 }
 

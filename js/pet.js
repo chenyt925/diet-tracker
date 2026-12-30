@@ -101,7 +101,7 @@ function splootCat(uid, c) {
   const f = fillOf(uid, c);
   return `<g class="cat-curl">`
     + `<g class="curl-body"><g transform="rotate(14, 0, -40)">`
-    + `<svg x="-61" y="-83" width="122" height="88" viewBox="0 0 487 353" class="cat-svg cat-sploot" style="--cat-fill:${f};--cat-stroke:${c.stroke}">`
+    + `<svg x="-61" y="-80" width="122" height="88" viewBox="0 0 487 353" class="cat-svg cat-sploot" style="--cat-fill:${f};--cat-stroke:${c.stroke}">`
     + `<g class="cat-tail"><path class="cat-body" d="${SPLOOT_TAIL_BODY}"/><path class="cat-line" fill-rule="evenodd" d="${SPLOOT_TAIL_LINE}"/></g>`
     + `<g class="cat-body-group"><path class="cat-body" d="${SPLOOT_BODY}"/><path class="cat-line" fill-rule="evenodd" d="${SPLOOT_LINE}"/></g>`
     + `<g class="cat-eyes"><path class="cat-eye-white" d="${SPLOOT_EYES_WHITE}"/><path class="cat-line" fill-rule="evenodd" d="${SPLOOT_EYES_LINE}"/></g>`
@@ -185,11 +185,11 @@ export function roomSvg({ catId, decor = [], pose = 'idle', uid = 'r' }) {
   const c = catOf(catId);
   const placed = DECOR_ORDER.filter((id) => decor.includes(id)).map((id) => DECOR[id].draw(uid)).join('');
   // 淡淡的接觸陰影，讓貓咪穩穩貼合地面／地毯
-  const shadow = (rx, cx = 0) => `<ellipse cx="${cx}" cy="0" rx="${rx}" ry="4.5" fill="#1C1C1C" opacity=".08"/>`;
+  const shadow = (rx, cx = 0, cy = 0) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="4.5" fill="#1C1C1C" opacity=".08"/>`;
   let cat;
   if (pose === 'away') cat = `<g class="cat" transform="translate(86,166)">${shadow(38)}${awayCat(uid, c)}</g>`;
   else if (pose === 'sleeping') cat = `<g class="cat" transform="translate(150,162)">${shadow(44)}${sleepCat(uid, c)}</g>`;
-  else if (pose === 'sploot') cat = `<g class="cat" transform="translate(152,167)">${shadow(48, 2)}${splootCat(uid, c)}</g>`;
+  else if (pose === 'sploot') cat = `<g class="cat" transform="translate(152,167)">${shadow(44, -4, -3)}${splootCat(uid, c)}</g>`;
   else cat = `<g class="cat" transform="translate(150,165)">${shadow(38)}${sitCat(uid, c, pose)}<g class="fx">${fxParts(pose)}</g></g>`;
   return `<svg class="room pose-${pose}" viewBox="0 0 320 200" role="img" aria-label="貓房">`
     + `<defs>${defsOf(uid, c)}</defs>`

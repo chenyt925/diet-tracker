@@ -11,7 +11,10 @@ const FRIENDLY = {
 };
 
 export function friendly(e) {
-  if (e instanceof ApiError) return FRIENDLY[e.code] || e.message;
+  if (e instanceof ApiError) {
+    if (e.code === 'RATE_LIMIT' && e.message) return e.message;
+    return FRIENDLY[e.code] || e.message;
+  }
   return '連線失敗，請檢查網路與 GAS 網址：' + (e && e.message ? e.message : e);
 }
 

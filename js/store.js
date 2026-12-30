@@ -71,7 +71,6 @@ function loadCache() {
 }
 function persistCache() {
   try {
-    // 僅保留最近 30 天每日快取，避免超過 localStorage 上限
     const c = loadCache();
     const dates = Object.keys(c.logs).sort();
     if (dates.length > 30) {
@@ -129,7 +128,6 @@ export function getPetCache() {
 export function setPetCache(state) {
   try { localStorage.setItem(PET_KEY, JSON.stringify({ ...state, _fetched: Date.now() })); } catch (e) { /* ignore */ }
 }
-/** 本機先行累加積分，並標記快取過期以便下次進入時重新同步 */
 export function applyEarned(n) {
   const c = getPetCache();
   if (!c || !n) return;
@@ -137,4 +135,57 @@ export function applyEarned(n) {
   c.total_earned_points = (c.total_earned_points || 0) + n;
   c._fetched = 0;
   try { localStorage.setItem(PET_KEY, JSON.stringify(c)); } catch (e) { /* ignore */ }
+}
+
+/* ============================== 個人食物庫本機快取（0ms 秒搜） ============================== */
+const FOOD_KEY = 'dc_food_v1';
+const FOOD_TTL = 5 * 60 * 1000;
+
+export function getFoodCache() {
+  try { return JSON.parse(localStorage.getItem(FOOD_KEY)); } catch (e) { return null; }
+}
+export function setFoodCache(rows) {
+  try { localStorage.setItem(FOOD_KEY, JSON.stringify({ rows: rows || [], ts: Date.now() })); } catch (e) { /* ignore */ }
+}
+export function isFoodCacheFresh() {
+  const c = getFoodCache();
+  return !!(c && c.ts && Date.now() - c.ts < FOOD_TTL);
+}
+export function upsertFoodCache(food) {
+  const c = getFoodCache();
+  if (!c || !Array.isArray(c.rows) || !food || !food.id) return;
+  const idx = c.rows.findIndex((r) => r.id === food.id);
+  if (idx >= 0) c.rows[idx] = food;
+  else c.rows.unshift(food);
+  setFoodCache(c.rows);
+}
+export function removeFoodCache(id) {
+  const c = getFoodCache();
+  if (!c || !Array.isArray(c.rows)) return;
+  setFoodCache(c.rows.filter((r) => r.id !== id));
+}
+
+/* ============================== Open Food Facts 30 天快取 ============================== */
+const OFF_KEY = 'dc_off_v1';
+const OFF_TTL = 30 * 24 * 60 * 60 * 1000;
+
+function readOffMap() {
+  try { return JSON.parse(localStorage.getItem(OFF_KEY)) || {}; } catch (e) { return {}; }
+}
+export function getOffCache(key) {
+  const map = readOffMap();
+  const hit = map[key];
+  if (!hit || !hit.ts || Date.now() - hit.ts > OFF_TTL) return null;
+  return hit.data;
+}
+export function setOffCache(key, data) {
+  const map = readOffMap();
+  map[key] = { data, ts: Date.now() };
+  const keys = Object.keys(map);
+  if (keys.length > 100) {
+    keys.sort((a, b) => (map[a].ts || 0) - (map[b].ts || 0))
+      .slice(0, keys.length - 100)
+      .forEach((k) => delete map[k]);
+  }
+  try { localStorage.setItem(OFF_KEY, JSON.stringify(map)); } catch (e) { /* ignore */ }
 }

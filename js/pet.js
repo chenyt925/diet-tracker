@@ -143,9 +143,34 @@ function fxParts(pose) {
 
 /* ------------------------------ 擺飾 ------------------------------ */
 export const DECOR = {
+  wp_1: {
+    bbox: [0, 0, 128, 96],
+    draw: (uid) => `<svg x="0" y="0" width="320" height="150" viewBox="0 0 320 150" fill="none" class="room-wallpaper"><defs> <pattern id="${uid}-wp-stripes" width="32" height="64" patternUnits="userSpaceOnUse"> <g class="wallpaper-line" fill="none" stroke="#1C1816" stroke-width="1.1" stroke-opacity="0.14" stroke-linecap="round"> <path d="M8,0 C8.25,16 7.75,32 8.15,48 C8.3,56 8,60 8,64"/> <path d="M24,0 C23.75,16 24.2,34 23.85,50 C23.75,57 24,61 24,64"/> </g> </pattern> </defs> <rect width="320" height="150" fill="url(#${uid}-wp-stripes)"/></svg>`
+  },
+  wp_2: {
+    bbox: [0, 0, 128, 96],
+    draw: (uid) => `<svg x="0" y="0" width="320" height="150" viewBox="0 0 320 150" fill="none" class="room-wallpaper"><defs> <pattern id="${uid}-wp-dots" width="24" height="24" patternUnits="userSpaceOnUse"> <g class="wallpaper-dot" fill="#1C1816" fill-opacity="0.16"> <circle cx="6" cy="6" r="1.55"/> <circle cx="18" cy="18" r="1.55"/> </g> </pattern> </defs> <rect width="320" height="150" fill="url(#${uid}-wp-dots)"/></svg>`
+  },
+  wp_3: {
+    bbox: [0, 0, 128, 96],
+    draw: (uid) => `<svg x="0" y="0" width="320" height="150" viewBox="0 0 320 150" fill="none" class="room-wallpaper"><defs> <pattern id="${uid}-wp-botanical" width="56" height="56" patternUnits="userSpaceOnUse"> <g class="wallpaper-line" fill="none" stroke="#1C1816" stroke-width="1.05" stroke-opacity="0.18" stroke-linecap="round" stroke-linejoin="round"> <g transform="translate(14,16) rotate(-14)"> <path d="M0,9 Q-0.8,0 0.6,-8.5"/> <path d="M0,4 C-4.2,2.8 -5.8,-0.2 -4.8,-2.2 C-2.4,-1.8 -0.6,0.5 0,4 Z"/> <path d="M0,2 C4.2,0.8 5.8,-2.2 4.8,-4.2 C2.4,-3.8 0.6,-1.5 0,2 Z"/> <path d="M0.3,-2.5 C-3.6,-3.8 -4.8,-6.4 -3.8,-8.0 C-1.6,-7.5 -0.2,-5.4 0.3,-2.5 Z"/> <path d="M0.5,-4.5 C3.8,-5.8 4.8,-8.2 3.8,-9.6 C1.8,-9.0 0.7,-7.0 0.5,-4.5 Z"/> </g> <g transform="translate(42,44) rotate(18)"> <path d="M0,8 Q1,0 -0.5,-7.5"/> <path d="M0.2,3 C-3.8,2.2 -5.2,-0.5 -4.2,-2.4 C-2.0,-1.8 -0.4,0.3 0.2,3 Z"/> <path d="M0.2,0.5 C4.0,-0.4 5.2,-3.0 4.2,-4.8 C2.0,-4.2 0.6,-2.2 0.2,0.5 Z"/> <path d="M-0.4,-4.5 C-2.6,-6.2 -2.4,-8.8 -0.4,-10.2 C1.4,-8.6 1.4,-6.0 -0.4,-4.5 Z"/> </g> <g transform="translate(43,15) rotate(10)"> <path d="M0,4.5 V-1.5 M0,-0.5 C-3.2,-1.5 -4.2,-4.2 -3.0,-5.4 C-1.2,-4.8 0,-3.0 0,-0.5 Z M0,-1.0 C3.2,-2.0 4.2,-4.6 3.0,-5.8 C1.2,-5.2 0,-3.4 0,-1.0 Z"/> </g> <g transform="translate(13,44) rotate(-12)"> <path d="M0,5.5 Q0.8,0 0,-4.5"/> <circle cx="0" cy="-6.2" r="1.6"/> <circle cx="-2.4" cy="-4.6" r="1.1"/> <circle cx="2.4" cy="-4.6" r="1.1"/> </g> <path d="M28,28 L28.1,28 M30.8,29.6 L30.9,29.6 M28.2,31.6 L28.3,31.6 M4,28 L4.1,28 M52,29 L52.1,29"/> </g> </pattern> </defs> <rect width="320" height="150" fill="url(#${uid}-wp-botanical)"/></svg>`
+  },
+  wp_4: {
+    bbox: [0, 0, 128, 96],
+    draw: (uid) => `<svg x="0" y="0" width="320" height="150" viewBox="0 0 320 150" fill="none" class="room-wallpaper"><defs> <pattern id="${uid}-wp-cat-doodle" width="64" height="64" patternUnits="userSpaceOnUse"> <g class="wallpaper-line" fill="none" stroke="#1C1816" stroke-width="1.05" stroke-opacity="0.18" stroke-linecap="round" stroke-linejoin="round"> <path d="M11,17 L12.5,11.5 L16,14.5 Q18,14 20,14.5 L23.5,11.5 L25,17 C26,20.5 23.5,24 18,24 C12.5,24 10,20.5 11,17 Z"/> <path d="M15.6,18.4 L15.6,18.6 M20.4,18.4 L20.4,18.6 M17.2,20.4 Q18,21.2 18.8,20.4"/> <path d="M46,50.5 C46,48.2 48.2,47 50,47 C51.8,47 54,48.2 54,50.5 C54,52.2 52.3,53 50,53 C47.7,53 46,52.2 46,50.5 Z"/> <circle cx="45.8" cy="44.8" r="1.15"/> <circle cx="49.2" cy="43.2" r="1.15"/> <circle cx="52.6" cy="44.0" r="1.15"/> <circle cx="54.8" cy="46.6" r="1.1"/> <g transform="translate(49,17) rotate(-22)"> <path d="M-6,0 H5 M-6,0 L-9.5,-2.8 L-9.5,2.8 Z M4.5,-2.6 Q7.5,0 4.5,2.6 M-1.5,-2.4 V2.4 M1.5,-2.2 V2.2"/> </g> <circle cx="17" cy="49" r="5.2"/> <path d="M12.8,46.8 Q17,48.5 21.5,46.5 M12.2,50.5 Q17.5,49 21.4,51.5 M16.5,44 Q19,49 16,54 M21.8,51.2 Q25,52.5 26,50.2"/> <path d="M34,30 Q34.6,32.4 37,33 Q34.6,33.6 34,36 Q33.4,33.6 31,33 Q33.4,32.4 34,30 Z"/> <path d="M5,33 L5.1,33 M33,6 L33.1,6 M60,34 L60.1,34 M34,60 L34.1,60"/> </g> </pattern> </defs> <rect width="320" height="150" fill="url(#${uid}-wp-cat-doodle)"/></svg>`
+  },
   rug: {
     bbox: [54, 126, 192, 68],
     draw: () => '<svg x="56" y="128" width="188" height="64" viewBox="0 0 320 112" fill="none" preserveAspectRatio="xMidYMid meet"><path class="decor-fill" fill="#FFFFFF" d="M305.6 56.0C305.6 60.5 303.1 65.3 298.5 69.6C293.9 73.9 286.8 78.2 278.0 81.8C269.3 85.5 258.2 89.0 246.1 91.7C234.0 94.4 219.8 96.7 205.4 98.1C191.1 99.6 175.1 100.3 160.0 100.3C144.9 100.3 129.0 99.4 114.8 98.0C100.5 96.5 86.5 94.2 74.5 91.5C62.5 88.8 51.6 85.3 42.9 81.6C34.2 78.0 27.0 73.8 22.3 69.5C17.6 65.2 14.8 60.5 14.5 56.0C14.3 51.5 16.4 46.7 20.8 42.4C25.2 38.0 32.3 33.7 41.1 30.0C49.9 26.3 61.3 22.8 73.6 20.2C85.9 17.5 100.3 15.4 114.7 14.0C129.1 12.7 145.0 12.0 160.0 12.0C175.0 12.1 190.7 12.9 205.0 14.3C219.3 15.7 233.5 17.8 245.6 20.5C257.8 23.1 269.1 26.5 277.9 30.2C286.8 33.8 294.0 38.1 298.6 42.4C303.3 46.7 305.7 51.5 305.6 56.0Z"/> <path class="decor-line" d="M305.6 56.0C305.6 60.5 303.1 65.3 298.5 69.6C293.9 73.9 286.8 78.2 278.0 81.8C269.3 85.5 258.2 89.0 246.1 91.7C234.0 94.4 219.8 96.7 205.4 98.1C191.1 99.6 175.1 100.3 160.0 100.3C144.9 100.3 129.0 99.4 114.8 98.0C100.5 96.5 86.5 94.2 74.5 91.5C62.5 88.8 51.6 85.3 42.9 81.6C34.2 78.0 27.0 73.8 22.3 69.5C17.6 65.2 14.8 60.5 14.5 56.0C14.3 51.5 16.4 46.7 20.8 42.4C25.2 38.0 32.3 33.7 41.1 30.0C49.9 26.3 61.3 22.8 73.6 20.2C85.9 17.5 100.3 15.4 114.7 14.0C129.1 12.7 145.0 12.0 160.0 12.0C175.0 12.1 190.7 12.9 205.0 14.3C219.3 15.7 233.5 17.8 245.6 20.5C257.8 23.1 269.1 26.5 277.9 30.2C286.8 33.8 294.0 38.1 298.6 42.4C303.3 46.7 305.7 51.5 305.6 56.0Z" stroke="#1C1816" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/> <path class="decor-line" d="M274.1 55.5Q274.2 58.1 272.9 60.6M268.2 66.4Q265.6 68.6 261.7 70.7M248.9 76.2Q243.7 78.1 237.5 79.6M216.5 83.8Q208.8 85.0 200.5 85.9M179.0 87.4Q170.5 87.8 161.9 87.9M138.9 87.5Q129.5 87.0 120.5 86.0M101.5 83.6Q93.5 82.3 86.4 80.6M73.6 76.9Q67.5 74.9 62.7 72.6M53.4 67.1Q50.1 64.6 48.3 62.1M46.4 55.6Q46.5 52.8 48.4 50.1M53.2 45.1Q56.2 42.9 60.3 40.7M74.1 35.1Q80.0 33.2 86.9 31.6M103.5 28.1Q110.9 26.9 118.8 26.0M139.0 24.6Q146.9 24.2 155.0 24.1M179.2 24.3Q188.2 24.8 196.8 25.6M217.5 28.5Q225.1 29.8 231.9 31.3M246.3 35.1Q253.0 37.3 258.2 39.8M267.0 45.3Q269.7 47.5 271.3 49.7 M238.0 56.0C238.1 58.5 236.0 61.3 232.2 63.7C228.4 66.0 222.3 68.4 215.3 70.2C208.2 72.0 199.1 73.5 189.9 74.5C180.7 75.5 170.0 76.1 160.0 76.1C150.0 76.1 139.3 75.5 130.1 74.5C121.0 73.5 112.0 71.9 105.0 70.1C98.1 68.3 92.2 65.9 88.5 63.6C84.7 61.2 82.5 58.5 82.4 56.0C82.3 53.5 84.1 50.7 87.8 48.3C91.5 46.0 97.4 43.6 104.4 41.7C111.4 39.9 120.7 38.3 129.9 37.4C139.2 36.4 150.0 35.9 160.0 36.0C170.0 36.0 180.6 36.6 189.7 37.6C198.8 38.6 207.8 40.2 214.8 41.9C221.8 43.7 228.0 46.0 231.8 48.4C235.7 50.7 238.0 53.5 238.0 56.0Z M103 58 L113 60 M110 64 L117 65 M204 51 L213 53 " stroke="#1C1816" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  },
+  rug_rect: {
+    bbox: [56, 141, 188, 43],
+    draw: () => '<svg x="56" y="141" width="188" height="43" viewBox="0 0 340 78" fill="none" class="rug-rect">'
+      + '<path class="decor-line" fill="none" d="M53.4 18.8L37.2 18.2M286.6 18.8L302.0 19.1M48.7 28.9L33.3 28.2M291.3 28.9L304.5 28.5M44.0 39.0L27.6 38.9M296.0 39.0L311.1 40.4M39.3 49.1L23.9 48.7M300.7 49.1L315.2 48.5M34.6 59.2L20.6 59.0M305.4 59.2L318.4 60.2" stroke="#1C1816" stroke-width="2.7" stroke-linecap="round"/>'
+      + '<path class="decor-fill" fill="#EFEBE4" d="M61.0 11.0Q104.6 11.4 126.4 11.4Q148.2 11.4 170.0 11.4Q191.8 11.3 213.6 11.0Q235.4 10.7 279.0 11.0Q283.0 11.0 284.7 14.6Q295.8 39.1 307.3 63.4Q309.0 67.0 305.0 67.0Q251.0 66.8 224.0 66.7Q197.0 66.7 170.0 66.9Q143.0 67.2 116.0 67.3Q89.0 67.5 35.0 67.0Q31.0 67.0 32.7 63.4Q44.0 39.0 55.3 14.6Q57.0 11.0 61.0 11.0Z"/>'
+      + '<path class="decor-line" fill="none" d="M77.8 12.7L58.0 65.3M86.9 12.7L69.1 65.3M253.1 12.7L270.9 65.3M262.2 12.7L282.0 65.3M98.4 22.9L106.8 22.9M115.2 22.8L123.7 22.8M132.1 22.9L140.5 22.9M148.9 22.6L157.4 22.6M165.8 22.8L174.2 22.8M182.6 23.0L191.1 23.0M199.5 22.7L207.9 22.7M216.3 22.6L224.8 22.6M233.2 23.0L241.6 23.0M89.3 55.3L98.8 55.3M108.3 55.1L117.8 55.1M127.3 55.1L136.8 55.1M146.3 55.2L155.8 55.2M165.3 55.5L174.7 55.5M184.2 55.4L193.7 55.4M203.2 55.0L212.7 55.0M222.2 55.1L231.7 55.1M241.2 55.1L250.7 55.1M103.7 42.4L113.5 44.0M106.3 47.4L113.9 48.5M227.0 34.5L236.0 35.6" stroke="#1C1816" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path class="decor-line" fill="none" d="M61.0 11.0Q104.6 11.4 126.4 11.4Q148.2 11.4 170.0 11.4Q191.8 11.3 213.6 11.0Q235.4 10.7 279.0 11.0Q283.0 11.0 284.7 14.6Q295.8 39.1 307.3 63.4Q309.0 67.0 305.0 67.0Q251.0 66.8 224.0 66.7Q197.0 66.7 170.0 66.9Q143.0 67.2 116.0 67.3Q89.0 67.5 35.0 67.0Q31.0 67.0 32.7 63.4Q44.0 39.0 55.3 14.6Q57.0 11.0 61.0 11.0Z" stroke="#1C1816" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '</svg>'
   },
   plant_0: {
     bbox: [230, 93, 56, 64],
@@ -261,7 +286,8 @@ export const DECOR = {
     }
   }
 };
-const DECOR_ORDER = ['rug', 'plant_0', 'plant_1', 'plant_2', 'plant_3', 'plant_4', 'water_bowl', 'toy_0', 'toy_1', 'bed', 'litter_box', 'lamp', 'lamp_2', 'lamp_3'];
+const WALLPAPER_IDS = ['wp_1', 'wp_2', 'wp_3', 'wp_4'];
+const DECOR_ORDER = ['rug', 'rug_rect', 'plant_0', 'plant_1', 'plant_2', 'plant_3', 'plant_4', 'water_bowl', 'toy_0', 'toy_1', 'bed', 'litter_box', 'lamp', 'lamp_2', 'lamp_3'];
 
 /* ------------------------------ 場景 ------------------------------ */
 /* ------------------------------ 低飽和莫蘭迪天氣窗戶 ------------------------------ */
@@ -321,6 +347,8 @@ export function roomSvg({ catId, decor = [], pose = 'idle', weather = 'sunny', i
   const showNightWin = nightWindow === null ? isNight : Boolean(nightWindow);
   const c = catOf(catId);
   const isLit = lampLit === null ? isNight : Boolean(lampLit);
+  const wpId = WALLPAPER_IDS.find((id) => decor.includes(id));
+  const wallLayer = wpId ? DECOR[wpId].draw(uid) : '';
   const placed = DECOR_ORDER.filter((id) => decor.includes(id)).map((id) => DECOR[id].draw(uid, isLit)).join('');
   // 淡淡的接觸陰影，讓貓咪穩穩貼合地面／地毯
   const shadow = (rx, cx = 0, cy = 0) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="4.5" fill="#1C1C1C" opacity=".08"/>`;
@@ -339,7 +367,7 @@ export function roomSvg({ catId, decor = [], pose = 'idle', weather = 'sunny', i
   const baseCol = isNight ? '#BCBDC4' : '#DADAD6';
   return `<svg class="room pose-${pose}${isNight ? ' room-night' : ''}" viewBox="0 0 320 200" role="img" aria-label="貓房">`
     + `<defs>${defsOf(uid, c)}</defs>`
-    + `<rect width="320" height="200" fill="${wallCol}"/><rect y="150" width="320" height="50" fill="${floorCol}"/>`
+    + `<rect width="320" height="200" fill="${wallCol}"/>${wallLayer}<rect y="150" width="320" height="50" fill="${floorCol}"/>`
     + `<path d="M0,150 H320" stroke="${baseCol}" stroke-width="1.5"/>`
     + windowSvg(uid, weather, showNightWin)
     + placed + cat + '</svg>';

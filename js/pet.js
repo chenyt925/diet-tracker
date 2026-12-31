@@ -223,7 +223,7 @@ function windowSvg(uid, weather = 'sunny') {
       + `</g>`;
   }
   const doll = w === 'rainy' ? `<g class="win-doll">${WIN_DOLL}</g>` : '';
-  return `<svg x="18" y="20" width="96" height="67" viewBox="0 0 370.106 257.683" class="room-window weather-${w}" aria-label="窗戶">`
+  return `<svg x="16" y="18" width="115" height="80" viewBox="0 0 370.106 257.683" class="room-window weather-${w}" aria-label="窗戶">`
     + `<defs>${clip}</defs>`
     + sky
     + `<g class="win-mullion">${WIN_MULLION}</g>`

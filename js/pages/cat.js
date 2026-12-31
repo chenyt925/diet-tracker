@@ -3,22 +3,27 @@ import * as api from '../api.js';
 import { cfg } from '../config.js';
 import { getPetCache, setPetCache } from '../store.js';
 import { roomSvg, restingPose, statusText, PHRASES, catHeadSvg, decorIcon, foodIcon } from '../pet.js';
-import { getInitialWeather, fetchLocalWeather, getWeatherOverride, setWeatherOverride, WEATHER_MODES, WEATHER_LABELS } from '../weather.js';
+import {
+  getInitialWeather, fetchLocalWeather, getWeatherOverride, setWeatherOverride, WEATHER_MODES, WEATHER_LABELS,
+  getInitialIsNight, getCachedIsDay, isNightTime, getLampOverride, setLampOverride, LAMP_MODES, LAMP_LABELS
+} from '../weather.js';
 
 let root = null;
 let st = null;
 let pose = 'idle';
 let weather = 'sunny';
+let isNight = false;
 let phrase = '';
 let shopTab = 'food';
 let timer = null;
+let nightTimer = null;
 let busy = false;
 let sceneHost = null;
 let statusEl = null;
 
 export const tab = {
   id: 'cat', label: '貓房', icon: 'cat', mount,
-  unmount() { root = null; clearTimeout(timer); busy = false; }
+  unmount() { root = null; clearTimeout(timer); clearInterval(nightTimer); nightTimer = null; busy = false; }
 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -31,17 +36,26 @@ async function mount(el) {
     return;
   }
   weather = getInitialWeather();
+  isNight = getInitialIsNight();
   const cached = getPetCache();
   if (cached) { st = cached; pose = restingPose(st); render(); }
   else root.replaceChildren(pageTitle('貓房'), h('div', { class: 'skeleton' }), h('div', { class: 'skeleton' }));
-  // 背景更新即時天氣（若非手動預覽模式）
-  if (getWeatherOverride() === 'auto') {
-    fetchLocalWeather().then((w) => {
-      if (!root || getWeatherOverride() !== 'auto' || w === weather) return;
-      weather = w;
-      updateScene();
-    });
-  }
+  // 背景更新即時天氣與日夜狀態
+  fetchLocalWeather().then((w) => {
+    if (!root) return;
+    let changed = false;
+    if (getWeatherOverride() === 'auto' && w !== weather) { weather = w; changed = true; }
+    const nextNight = isNightTime(getCachedIsDay());
+    if (nextNight !== isNight) { isNight = nextNight; changed = true; }
+    if (changed) updateScene();
+  });
+  // 每 60 秒檢查一次日夜切換點
+  clearInterval(nightTimer);
+  nightTimer = setInterval(() => {
+    if (!root) return;
+    const nextNight = isNightTime(getCachedIsDay());
+    if (nextNight !== isNight) { isNight = nextNight; updateScene(); }
+  }, 60 * 1000);
   // 完成飲食紀錄／喝水打卡後進入貓房，播放一次開心搖尾
   if (sessionStorage.getItem('dc_cat_happy') === '1') {
     sessionStorage.removeItem('dc_cat_happy');
@@ -69,13 +83,29 @@ function render() {
 }
 
 /* ------------------------------ 場景 ------------------------------ */
+function currentLampLit() {
+  const mode = getLampOverride();
+  if (mode === 'on') return true;
+  if (mode === 'off') return false;
+  return isNight;
+}
+
 function sceneSvg() {
-  return roomSvg({ catId: st.active_cat, decor: st.placed_decor, pose, weather, uid: 'room' });
+  const showNightWin = isNight && getWeatherOverride() === 'auto';
+  return roomSvg({ catId: st.active_cat, decor: st.placed_decor, pose, weather, isNight, nightWindow: showNightWin, lampLit: currentLampLit(), uid: 'room' });
 }
 function updateScene() {
   if (!sceneHost) return;
   sceneHost.innerHTML = sceneSvg();
   if (statusEl) statusEl.textContent = phrase || statusText(st, pose);
+}
+
+function cycleLamp() {
+  const cur = getLampOverride();
+  const next = LAMP_MODES[(LAMP_MODES.indexOf(cur) + 1) % LAMP_MODES.length];
+  setLampOverride(next);
+  updateScene();
+  toast(next === 'auto' ? '立燈：自動切換（依日夜）' : `立燈：${LAMP_LABELS[next]}（預覽）`);
 }
 
 function cycleWeather() {
@@ -103,6 +133,7 @@ function sceneCard() {
   sceneHost = h('div', { class: 'room-host', html: sceneSvg() });
   sceneHost.addEventListener('click', (e) => {
     if (e.target.closest('.room-window')) { cycleWeather(); return; }
+    if (e.target.closest('.room-lamp')) { cycleLamp(); return; }
     if (e.target.closest('.cat')) petCat();
   });
   statusEl = h('div', { class: 'pet-status' }, phrase || statusText(st, pose));
@@ -233,7 +264,20 @@ function shopRow(item) {
       const on = st.placed_decor.includes(item.id);
       action = h('button', {
         class: 'btn ghost sm',
-        onClick: () => setup({ placed_decor: on ? st.placed_decor.filter((x) => x !== item.id) : [...st.placed_decor, item.id] })
+        onClick: () => {
+          let next;
+          if (on) {
+            next = st.placed_decor.filter((x) => x !== item.id);
+          } else {
+            next = st.placed_decor.filter((x) => {
+              if (!item.slot) return true;
+              const other = st.shop.find((s) => s.id === x);
+              return !other || other.slot !== item.slot;
+            });
+            next.push(item.id);
+          }
+          setup({ placed_decor: next });
+        }
       }, on ? '收起' : '擺放');
     }
   }

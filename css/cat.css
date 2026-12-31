@@ -236,7 +236,32 @@
 
 @media (prefers-reduced-motion: reduce) {
   .room *, .cat-svg .cat-tail, .cat-svg .cat-eyes, .cat-svg .cat-ear,
-  .room-window .win-doll, .room-window .win-sun, .room-window .win-cloud, .room-window .win-cloud-front { animation: none !important; }
+  .room-window .win-doll, .room-window .win-sun, .room-window .win-cloud, .room-window .win-cloud-front,
+  .room-lamp.is-on .lamp-glow { animation: none !important; }
+}
+
+/* 夜晚微暮色：僅壓暗擺飾底色，不覆蓋整張畫布以保留貓眼對比 */
+.room.room-night .decor-fill { filter: brightness(0.92); }
+
+/* 雙狀態手繪立燈 */
+.room-lamp { cursor: pointer; }
+.room-lamp .lamp-glow { pointer-events: none; }
+.room-lamp.is-on .lamp-glow {
+  animation: lamp-breathe 4.5s ease-in-out infinite;
+}
+@keyframes lamp-breathe {
+  0%, 100% { opacity: 0.92; }
+  50%      { opacity: 1; }
+}
+.room-window .win-star {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: win-star-twinkle 3.8s ease-in-out infinite;
+}
+.room-window .win-star.s2 { animation-delay: 1.4s; }
+@keyframes win-star-twinkle {
+  0%, 100% { opacity: 0.95; transform: scale(1); }
+  50%      { opacity: 0.45; transform: scale(0.84); }
 }
 
 /* 天氣窗戶微動畫 */

@@ -3,10 +3,12 @@ import * as api from '../api.js';
 import { cfg } from '../config.js';
 import { getPetCache, setPetCache } from '../store.js';
 import { roomSvg, restingPose, statusText, PHRASES, catHeadSvg, decorIcon, foodIcon } from '../pet.js';
+import { getInitialWeather, fetchLocalWeather, getWeatherOverride, setWeatherOverride, WEATHER_MODES, WEATHER_LABELS } from '../weather.js';
 
 let root = null;
 let st = null;
 let pose = 'idle';
+let weather = 'sunny';
 let phrase = '';
 let shopTab = 'food';
 let timer = null;
@@ -28,9 +30,18 @@ async function mount(el) {
     root.replaceChildren(pageTitle('貓房'), h('div', { class: 'card muted' }, '請先到「設定」完成後端連線。'));
     return;
   }
+  weather = getInitialWeather();
   const cached = getPetCache();
   if (cached) { st = cached; pose = restingPose(st); render(); }
   else root.replaceChildren(pageTitle('貓房'), h('div', { class: 'skeleton' }), h('div', { class: 'skeleton' }));
+  // 背景更新即時天氣（若非手動預覽模式）
+  if (getWeatherOverride() === 'auto') {
+    fetchLocalWeather().then((w) => {
+      if (!root || getWeatherOverride() !== 'auto' || w === weather) return;
+      weather = w;
+      updateScene();
+    });
+  }
   // 完成飲食紀錄／喝水打卡後進入貓房，播放一次開心搖尾
   if (sessionStorage.getItem('dc_cat_happy') === '1') {
     sessionStorage.removeItem('dc_cat_happy');
@@ -59,7 +70,7 @@ function render() {
 
 /* ------------------------------ 場景 ------------------------------ */
 function sceneSvg() {
-  return roomSvg({ catId: st.active_cat, decor: st.placed_decor, pose, uid: 'room' });
+  return roomSvg({ catId: st.active_cat, decor: st.placed_decor, pose, weather, uid: 'room' });
 }
 function updateScene() {
   if (!sceneHost) return;
@@ -67,9 +78,33 @@ function updateScene() {
   if (statusEl) statusEl.textContent = phrase || statusText(st, pose);
 }
 
+function cycleWeather() {
+  const cur = getWeatherOverride();
+  const idx = WEATHER_MODES.indexOf(cur);
+  const next = WEATHER_MODES[(idx + 1) % WEATHER_MODES.length];
+  setWeatherOverride(next);
+  if (next === 'auto') {
+    weather = getInitialWeather();
+    updateScene();
+    toast('窗外天氣：自動偵測');
+    fetchLocalWeather().then((w) => {
+      if (!root || getWeatherOverride() !== 'auto' || w === weather) return;
+      weather = w;
+      updateScene();
+    });
+  } else {
+    weather = next;
+    updateScene();
+    toast(`窗外天氣：${WEATHER_LABELS[next]}（預覽）`);
+  }
+}
+
 function sceneCard() {
   sceneHost = h('div', { class: 'room-host', html: sceneSvg() });
-  sceneHost.addEventListener('click', (e) => { if (e.target.closest('.cat')) petCat(); });
+  sceneHost.addEventListener('click', (e) => {
+    if (e.target.closest('.room-window')) { cycleWeather(); return; }
+    if (e.target.closest('.cat')) petCat();
+  });
   statusEl = h('div', { class: 'pet-status' }, phrase || statusText(st, pose));
 
   const next = st.affection_next;

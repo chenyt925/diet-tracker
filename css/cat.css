@@ -235,5 +235,35 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .room *, .cat-svg .cat-tail, .cat-svg .cat-eyes, .cat-svg .cat-ear { animation: none !important; }
+  .room *, .cat-svg .cat-tail, .cat-svg .cat-eyes, .cat-svg .cat-ear,
+  .room-window .win-doll, .room-window .win-sun, .room-window .win-cloud, .room-window .win-cloud-front { animation: none !important; }
+}
+
+/* 天氣窗戶微動畫 */
+.room-window { cursor: pointer; }
+.room-window .win-doll {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+  animation: win-doll-sway 4s ease-in-out infinite;
+}
+.room-window .win-sun {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: win-sun-spin 24s linear infinite;
+}
+.room-window .win-cloud,
+.room-window .win-cloud-front {
+  animation: win-cloud-drift 8s ease-in-out infinite;
+}
+@keyframes win-doll-sway {
+  0%, 100% { transform: rotate(-4deg); }
+  50%      { transform: rotate(4deg); }
+}
+@keyframes win-sun-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+@keyframes win-cloud-drift {
+  0%, 100% { transform: translateX(-4px); }
+  50%      { transform: translateX(4px); }
 }

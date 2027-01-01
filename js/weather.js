@@ -19,13 +19,14 @@ export function mapWmoCodeToWeather(code) {
 
 function getCoordsWithFallback() {
   return new Promise((resolve) => {
-    if (!navigator.geolocation) return resolve(DEFAULT_COORDS);
+    if (!navigator.geolocation) return resolve({ ...DEFAULT_COORDS, source: 'default' });
     navigator.geolocation.getCurrentPosition(
       (pos) => resolve({
         lat: Number(pos.coords.latitude.toFixed(3)),
-        lon: Number(pos.coords.longitude.toFixed(3))
+        lon: Number(pos.coords.longitude.toFixed(3)),
+        source: 'gps'
       }),
-      () => resolve(DEFAULT_COORDS),
+      () => resolve({ ...DEFAULT_COORDS, source: 'default' }),
       { enableHighAccuracy: false, timeout: 5000, maximumAge: WEATHER_TTL_MS }
     );
   });
@@ -101,19 +102,46 @@ export function getInitialWeather() {
   return getCachedWeather() || 'sunny';
 }
 
-export async function fetchLocalWeather() {
+export function getWeatherMeta() {
   try {
     const raw = localStorage.getItem(WEATHER_CACHE_KEY);
-    if (raw) {
-      const cached = JSON.parse(raw);
-      if (Date.now() - cached.updatedAt < WEATHER_TTL_MS && cached.weather && (cached.isDay === 0 || cached.isDay === 1)) {
-        return cached.weather;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && parsed.weather ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function formatWeatherMeta(meta = getWeatherMeta()) {
+  if (!meta) return '窗外天氣：自動偵測（尚無快取）';
+  const wName = WEATHER_LABELS[meta.weather] || meta.weather;
+  const codeTxt = (meta.code !== null && meta.code !== undefined) ? `（代碼 ${meta.code}）` : '';
+  const hasCoords = typeof meta.lat === 'number' && typeof meta.lon === 'number';
+  const isDefault = meta.source === 'default' || (meta.lat === DEFAULT_COORDS.lat && meta.lon === DEFAULT_COORDS.lon);
+  const coordTxt = hasCoords
+    ? `座標：${meta.lat}, ${meta.lon}${isDefault ? '（預設台北）' : '（定位）'}`
+    : '座標：未知';
+  const d = meta.updatedAt ? new Date(meta.updatedAt) : null;
+  const timeTxt = d ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '';
+  return `窗外天氣：自動 / ${wName}${codeTxt}\n${coordTxt}${timeTxt ? ` / ${timeTxt}` : ''}`;
+}
+
+export async function fetchLocalWeather(force = false) {
+  if (!force) {
+    try {
+      const raw = localStorage.getItem(WEATHER_CACHE_KEY);
+      if (raw) {
+        const cached = JSON.parse(raw);
+        if (Date.now() - cached.updatedAt < WEATHER_TTL_MS && cached.weather && (cached.isDay === 0 || cached.isDay === 1)) {
+          return cached.weather;
+        }
       }
-    }
-  } catch { /* ignore */ }
+    } catch { /* ignore */ }
+  }
 
   try {
-    const { lat, lon } = await getCoordsWithFallback();
+    const { lat, lon, source } = await getCoordsWithFallback();
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,is_day&timezone=auto`;
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -130,6 +158,7 @@ export async function fetchLocalWeather() {
         isDay,
         lat,
         lon,
+        source,
         updatedAt: Date.now()
       }));
     } catch { /* ignore */ }

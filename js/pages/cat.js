@@ -5,7 +5,8 @@ import { getPetCache, setPetCache } from '../store.js';
 import { roomSvg, restingPose, statusText, PHRASES, catHeadSvg, decorIcon, foodIcon } from '../pet.js';
 import {
   getInitialWeather, fetchLocalWeather, getWeatherOverride, setWeatherOverride, WEATHER_MODES, WEATHER_LABELS,
-  getInitialIsNight, getCachedIsDay, isNightTime, getLampOverride, setLampOverride, LAMP_MODES, LAMP_LABELS
+  getInitialIsNight, getCachedIsDay, isNightTime, getLampOverride, setLampOverride, LAMP_MODES, LAMP_LABELS,
+  formatWeatherMeta
 } from '../weather.js';
 
 let root = null;
@@ -116,11 +117,14 @@ function cycleWeather() {
   if (next === 'auto') {
     weather = getInitialWeather();
     updateScene();
-    toast('窗外天氣：自動偵測');
-    fetchLocalWeather().then((w) => {
-      if (!root || getWeatherOverride() !== 'auto' || w === weather) return;
-      weather = w;
-      updateScene();
+    toast('正在重新定位並更新天氣...');
+    fetchLocalWeather(true).then((w) => {
+      if (!root || getWeatherOverride() !== 'auto') return;
+      if (w !== weather) {
+        weather = w;
+        updateScene();
+      }
+      toast(formatWeatherMeta());
     });
   } else {
     weather = next;

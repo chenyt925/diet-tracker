@@ -334,7 +334,7 @@ function windowSvg(uid, weather = 'sunny', isNight = false) {
       + `</g>`;
   }
   const doll = (!isNight && w === 'rainy') ? `<g class="win-doll">${WIN_DOLL}</g>` : '';
-  return `<svg x="16" y="18" width="115" height="80" viewBox="0 0 370.106 257.683" overflow="visible" class="room-window weather-${isNight ? 'night' : w}" aria-label="窗戶">`
+  return `<svg x="16" y="18" width="123" height="80" viewBox="0 0 396 257.683" overflow="visible" class="room-window weather-${isNight ? 'night' : w}" aria-label="窗戶">`
     + `<defs>${clip}</defs>`
     + sky
     + `<g class="win-mullion">${WIN_MULLION}</g>`

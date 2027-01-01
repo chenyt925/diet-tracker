@@ -358,10 +358,10 @@ export function roomSvg({ catId, decor = [], pose = 'idle', weather = 'sunny', i
     + '<ellipse cx="10" cy="-11" rx="38" ry="5" transform="rotate(-18 10 -11)" opacity=".09"/>'
     + '</g>';
   let cat;
-  if (pose === 'away') cat = `<g class="cat" transform="translate(86,166)">${shadow(38)}${awayCat(uid, c)}</g>`;
-  else if (pose === 'sleeping') cat = `<g class="cat" transform="translate(150,162)">${shadow(44)}${sleepCat(uid, c)}</g>`;
-  else if (pose === 'sploot') cat = `<g class="cat" transform="translate(152,176)">${splootShadow}${splootCat(uid, c)}</g>`;
-  else cat = `<g class="cat" transform="translate(150,165)">${shadow(38)}${sitCat(uid, c, pose)}<g class="fx">${fxParts(pose)}</g></g>`;
+  if (pose === 'away') cat = `<g class="cat" transform="translate(86,166) scale(0.8)">${shadow(38)}${awayCat(uid, c)}</g>`;
+  else if (pose === 'sleeping') cat = `<g class="cat" transform="translate(150,162) scale(0.8)">${shadow(44)}${sleepCat(uid, c)}</g>`;
+  else if (pose === 'sploot') cat = `<g class="cat" transform="translate(152,176) scale(0.8)">${splootShadow}${splootCat(uid, c)}</g>`;
+  else cat = `<g class="cat" transform="translate(150,165) scale(0.8)">${shadow(38)}${sitCat(uid, c, pose)}<g class="fx">${fxParts(pose)}</g></g>`;
   const wallCol = isNight ? '#D8D9DE' : '#F2F2F0';
   const floorCol = isNight ? '#CACBD1' : '#E9E9E6';
   const baseCol = isNight ? '#BCBDC4' : '#DADAD6';

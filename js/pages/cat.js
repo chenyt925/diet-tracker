@@ -162,15 +162,48 @@ function triggerHappy(ms = 1200) {
   setTimeout(() => { if (el.isConnected) el.classList.remove('is-happy'); }, ms);
 }
 
+function spawnHearts() {
+  const catGroup = sceneHost && sceneHost.querySelector('.cat');
+  const catSvg = sceneHost && sceneHost.querySelector('.cat-svg');
+  if (!catGroup || !catSvg) return;
+  const ns = 'http://www.w3.org/2000/svg';
+  const fx = document.createElementNS(ns, 'g');
+  fx.setAttribute('class', 'fx ls-hearts');
+  fx.style.pointerEvents = 'none';
+  const isLowPose = catSvg.classList.contains('cat-sleeping') || catSvg.classList.contains('cat-sploot');
+  const baseY = isLowPose ? -90 : -118;
+  [[-28, baseY, 0], [-2, baseY - 14, 150], [24, baseY, 300]].forEach(([x, y, delayMs]) => {
+    const g = document.createElementNS(ns, 'g');
+    g.setAttribute('transform', `translate(${x},${y}) scale(1.55)`);
+    const p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', 'M0,5 C-9,-3 -5,-10 0,-5 C5,-10 9,-3 0,5Z');
+    p.setAttribute('fill', '#8A7F8F');
+    p.setAttribute('class', 'ls-heart');
+    p.style.setProperty('--hd', `${delayMs}ms`);
+    g.appendChild(p);
+    fx.appendChild(g);
+    if (typeof p.animate === 'function') {
+      p.animate([
+        { transform: 'translateY(8px) scale(0.65)', opacity: 0 },
+        { transform: 'translateY(0px) scale(1)', opacity: 1, offset: 0.15 },
+        { transform: 'translateY(-36px) scale(1.1)', opacity: 0 }
+      ], { duration: 1900, delay: delayMs, easing: 'ease-out', fill: 'both' });
+    }
+  });
+  catGroup.appendChild(fx);
+  setTimeout(() => fx.remove(), 2600);
+}
+
 function petCat() {
   if (busy || pose === 'petting') return;
   clearTimeout(timer);
   const base = st ? restingPose(st) : 'idle';
-  // 睡覺／背影／大字趴姿點擊時原地開心抖耳＋搖尾，不切換造型
+  // 睡覺／背影／大字趴姿點擊時原地開心抖耳＋搖尾並浮出愛心，不切換造型
   if (base !== 'idle') {
     phrase = PHRASES[Math.floor(Math.random() * PHRASES.length)];
     if (statusEl) statusEl.textContent = phrase;
     triggerHappy(1200);
+    spawnHearts();
     timer = setTimeout(() => { phrase = ''; if (statusEl && st) statusEl.textContent = statusText(st, pose); }, 1900);
     return;
   }

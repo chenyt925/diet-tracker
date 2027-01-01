@@ -16,7 +16,7 @@
 .room-card { padding: 0; overflow: hidden; }
 .room-host { line-height: 0; }
 .room { width: 100%; height: auto; display: block; }
-.room .cat { cursor: pointer; }
+.room .cat { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .pet-status { padding: 10px 14px 0; font-size: 14px; font-weight: 600; }
 .pet-info { padding: 8px 14px 14px; }
 .pet-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 10px; }
@@ -83,6 +83,16 @@
 }
 @keyframes stretch { 0%, 100% { transform: scale(1, 1); } 40%, 60% { transform: scale(.96, 1.07); } }
 @keyframes rise { 0% { transform: translateY(14px) scale(.5); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(-22px) scale(1.1); opacity: 0; } }
+@keyframes ls-heart-rise {
+  0%   { transform: translateY(10px) scale(0.55); opacity: 0; }
+  20%  { opacity: 1; }
+  100% { transform: translateY(-34px) scale(1.15); opacity: 0; }
+}
+.room .ls-heart {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ls-heart-rise 1.9s ease-out var(--hd, 0s) 1 both;
+}
 @keyframes ripple { 0% { transform: scale(.5); opacity: .8; } 100% { transform: scale(2); opacity: 0; } }
 @keyframes zfloat { 0% { transform: translateY(8px); opacity: 0; } 30% { opacity: .9; } 100% { transform: translateY(-10px); opacity: 0; } }
 @keyframes look {

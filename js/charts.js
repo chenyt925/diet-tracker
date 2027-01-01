@@ -64,3 +64,49 @@ export function weightChart(pts, { height = 180 } = {}) {
   });
   return s + '</svg>';
 }
+
+/**
+ * 步數（柱狀，左軸）+ 運動分鐘數（折線，右軸）
+ * days: [{ lab, sub, steps, minutes }]
+ */
+export function activityChart(days, { height = 185 } = {}) {
+  const padL = 40, padR = 32, padT = 12, padB = 34;
+  const iw = W - padL - padR, ih = height - padT - padB;
+  const maxSteps = niceMax(Math.max(...days.map((d) => d.steps || 0), 1000));
+  const maxMin = niceMax(Math.max(...days.map((d) => d.minutes || 0), 30));
+  const hasAny = days.some((d) => (d.steps || 0) > 0 || (d.minutes || 0) > 0);
+  if (!hasAny) return '<div class="empty">尚無活動資料（請在「貓房桌布」同步 Health Connect）</div>';
+
+  const bw = iw / days.length;
+  const barW = Math.min(22, bw * 0.56);
+  const yS = (v) => padT + ih - (v / maxSteps) * ih;
+  const yM = (v) => padT + ih - (v / maxMin) * ih;
+  const xC = (i) => padL + (i + 0.5) * bw;
+
+  let s = `<svg viewBox="0 0 ${W} ${height}" role="img">`;
+  [0, 0.5, 1].forEach((f) => {
+    const gy = yS(maxSteps * f);
+    s += `<line x1="${padL}" x2="${W - padR}" y1="${gy}" y2="${gy}" stroke="#E4E4E2" stroke-width="1"/>`;
+    const sLab = maxSteps * f >= 1000 ? `${(maxSteps * f / 1000).toFixed(maxSteps * f % 1000 === 0 ? 0 : 1)}k` : String(Math.round(maxSteps * f));
+    s += `<text x="${padL - 4}" y="${gy + 3}" text-anchor="end">${sLab}</text>`;
+    s += `<text x="${W - padR + 4}" y="${gy + 3}" text-anchor="start" style="fill:#6E7D6B">${Math.round(maxMin * f)}m</text>`;
+  });
+
+  days.forEach((d, i) => {
+    const x0 = padL + i * bw;
+    const x = x0 + (bw - barW) / 2;
+    if ((d.steps || 0) > 0) {
+      s += `<rect x="${x}" y="${yS(d.steps)}" width="${barW}" height="${padT + ih - yS(d.steps)}" rx="2" fill="#B8C2CC"/>`;
+    }
+    s += `<text x="${xC(i)}" y="${height - padB + 13}" text-anchor="middle">${esc(d.lab)}</text>`;
+    if (d.sub) s += `<text x="${xC(i)}" y="${height - padB + 25}" text-anchor="middle" style="fill:#1C1C1C">${esc(d.sub)}</text>`;
+  });
+
+  const line = days.map((d, i) => `${xC(i)},${yM(d.minutes || 0)}`).join(' ');
+  s += `<polyline points="${line}" fill="none" stroke="#6E7D6B" stroke-width="2" stroke-linejoin="round"/>`;
+  days.forEach((d, i) => {
+    const v = d.minutes || 0;
+    s += `<circle cx="${xC(i)}" cy="${yM(v)}" r="${v > 0 ? 3 : 2}" fill="${v > 0 ? '#6E7D6B' : '#C8CEC7'}"/>`;
+  });
+  return s + '</svg>';
+}

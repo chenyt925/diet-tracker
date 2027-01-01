@@ -11,7 +11,17 @@ import {
 import { navigate } from '../router.js';
 
 let root = null;
-let S = null; // { date, logs, meta }
+let S = null; // { date, logs, meta, activity }
+
+function getActCache(date) {
+  try { return JSON.parse(localStorage.getItem('dc_act_' + date)); } catch { return null; }
+}
+function setActCache(date, data) {
+  try {
+    if (data) localStorage.setItem('dc_act_' + date, JSON.stringify(data));
+    else localStorage.removeItem('dc_act_' + date);
+  } catch { /* ignore */ }
+}
 
 export const tab = { id: 'today', label: '今日', icon: 'home', mount, unmount() { root = null; } };
 
@@ -28,17 +38,17 @@ async function refresh() {
   const date = session.date;
   const cached = getDayCache(date);
   if (cached) {
-    S = { date, logs: cached.logs, meta: cached.meta };
+    S = { date, logs: cached.logs, meta: cached.meta, activity: getActCache(date) };
     render();
   } else {
     root.replaceChildren(h('div', { class: 'skeleton' }), h('div', { class: 'skeleton' }), h('div', { class: 'skeleton' }));
   }
   try {
-    const prevSig = S && S.date === date ? JSON.stringify({ logs: S.logs, meta: S.meta }) : '';
+    const prevSig = S && S.date === date ? JSON.stringify({ logs: S.logs, meta: S.meta, activity: S.activity }) : '';
     const loaded = await loadData(date);
     if (!root || session.date !== date) return;
     S = loaded;
-    if (!cached || JSON.stringify({ logs: S.logs, meta: S.meta }) !== prevSig) {
+    if (!cached || JSON.stringify({ logs: S.logs, meta: S.meta, activity: S.activity }) !== prevSig) {
       // 若使用者正在輸入體重，避免背景更新搶走焦點
       const active = document.activeElement;
       const typing = active && active.tagName === 'INPUT' && root.contains(active);
@@ -65,9 +75,10 @@ function errorView(e) {
 }
 
 async function loadData(date) {
-  const [logs, meta] = await Promise.all([
+  const [logs, meta, activity] = await Promise.all([
     api.call('logs_list', { from: date, to: date }),
-    api.call('meta_get', { date })
+    api.call('meta_get', { date }),
+    api.call('activity_get', { date }).catch(() => null)
   ]);
   let finalMeta = meta;
   // 今日首次開啟：寫入當日模式與目標快照
@@ -78,7 +89,8 @@ async function loadData(date) {
     notifyEarned(savedMeta);
   }
   setDayCache(date, logs, finalMeta);
-  return { date, logs, meta: finalMeta };
+  setActCache(date, activity);
+  return { date, logs, meta: finalMeta, activity };
 }
 
 const dayType = () => (S.meta && S.meta.day_type) || '休息日';
@@ -107,6 +119,7 @@ function render() {
     modeSwitch(),
     petCapsule(),
     summaryCard(),
+    activityCard(),
     h('div', { class: 'grid2', style: 'margin-top:12px' }, waterCard(), weightCard()),
     ...MEALS.map(mealSection)
   );
@@ -211,6 +224,32 @@ function summaryCard() {
     macro('膳食纖維', 'fiber', 'var(--fiber)', false));
 }
 
+function activityCard() {
+  const a = S && S.activity;
+  const steps = a ? (Number(a.steps) || 0) : 0;
+  const kcal = a ? (Number(a.active_kcal) || 0) : 0;
+  const mins = a ? (Number(a.exercise_minutes) || 0) : 0;
+  let exList = [];
+  if (a && a.exercises_json) {
+    try { exList = JSON.parse(a.exercises_json) || []; } catch { exList = []; }
+  }
+  const metric = (val, unit, label) => h('div', null,
+    h('div', { style: 'font-size:18px;font-weight:650;font-variant-numeric:tabular-nums' },
+      val, h('span', { class: 'big-unit' }, unit)),
+    h('div', { class: 'muted small' }, label));
+
+  return h('div', { class: 'card', style: 'margin-top:12px' },
+    h('div', { class: 'row between', style: 'margin-bottom:8px' },
+      h('div', { class: 'card-title', style: 'margin:0' }, '今日活動'),
+      a ? null : h('span', { class: 'muted small' }, '尚未同步')),
+    h('div', { style: 'display:grid;grid-template-columns:repeat(3,1fr);gap:8px' },
+      metric(fmt(steps), ' 步', '步數'),
+      metric(fmt(kcal), ' kcal', '活動熱量'),
+      metric(fmt(mins), ' 分', '運動時間')),
+    exList.length ? h('div', { class: 'row wrap', style: 'margin-top:10px;gap:6px' },
+      exList.map((e) => h('span', { class: 'tag' }, `${e.name || '運動'} ${fmt(e.minutes)} 分`))) : null);
+}
+
 function dayTag() {
   const t = dayType();
   return h('span', { class: 'tag ' + (t === '重訓日' ? 'train' : t === 'Cheat Day' ? 'cheat' : '') }, t);
@@ -231,7 +270,7 @@ function waterCard() {
       h('button', { class: 'icon-btn bordered', 'aria-label': '減少飲水', onClick: () => add(-1), html: ico('minus').innerHTML }),
       h('div', { class: 'grow' }, stepInput),
       h('button', { class: 'icon-btn bordered', 'aria-label': '增加飲水', onClick: () => add(1), html: ico('plus').innerHTML })),
-    h('div', { class: 'hint', style: 'margin-top:4px;text-align:center' }, '每次 ml（可自訂）'));
+    h('div', { class: 'hint', style: 'margin-top:auto;padding-top:6px;text-align:center' }, '每次 ml（可自訂）'));
 }
 
 async function changeWater(v) {
@@ -263,6 +302,7 @@ function weightCard() {
   const btBtn = h('button', {
     class: 'icon-btn bordered',
     type: 'button',
+    style: 'width:40px;height:40px;flex:none',
     title: '藍牙讀取小米體重計',
     'aria-label': '藍牙讀取小米體重計',
     onClick: () => openScaleSheet((kg) => {
@@ -274,11 +314,11 @@ function weightCard() {
 
   return h('div', { class: 'card' },
     h('div', { class: 'card-title row' }, ico('scale', 16), '晨起體重'),
-    h('div', { class: 'row' },
+    h('div', { class: 'row', style: 'margin-top:auto' },
       h('div', { class: 'grow' }, input),
       h('span', { class: 'muted small' }, 'kg'),
       btBtn),
-    h('div', { class: 'hint', style: 'margin-top:8px' }, '輸入自動儲存或點藍牙讀取'));
+    h('div', { class: 'hint', style: 'margin-top:auto;padding-top:6px' }, '輸入自動儲存或點藍牙讀取'));
 }
 
 function openScaleSheet(onApply) {

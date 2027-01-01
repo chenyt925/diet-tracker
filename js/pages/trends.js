@@ -3,7 +3,7 @@ import * as api from '../api.js';
 import { cfg, DAY_SHORT } from '../config.js';
 import { getSettings, getTrendsCache, setTrendsCache } from '../store.js';
 import { todayStr, addDays, parseDate, sumLogs, targetsForDay, targetsFromMeta, hasTargets } from '../calc.js';
-import { barChart, weightChart } from '../charts.js';
+import { barChart, weightChart, activityChart } from '../charts.js';
 
 let range = 7;
 let root = null;
@@ -22,18 +22,19 @@ async function load() {
   const start = addDays(end, -(curRange - 1));
   const cached = getTrendsCache(curRange);
   if (cached && cached.start === start && cached.end === end) {
-    render(start, end, cached.logs, cached.metas);
+    render(start, end, cached.logs, cached.metas, cached.activities || []);
   } else {
     root.replaceChildren(h('h1', { class: 'page-title' }, '趨勢'), h('div', { class: 'skeleton' }), h('div', { class: 'skeleton' }));
   }
   try {
-    const [logs, metas] = await Promise.all([
+    const [logs, metas, activities] = await Promise.all([
       api.call('logs_list', { from: start, to: end }),
-      api.call('meta_range', { from: addDays(start, -6), to: end })
+      api.call('meta_range', { from: addDays(start, -6), to: end }),
+      api.call('activity_range', { from: start, to: end }).catch(() => [])
     ]);
-    setTrendsCache(curRange, { start, end, logs, metas });
+    setTrendsCache(curRange, { start, end, logs, metas, activities });
     if (!root || range !== curRange) return;
-    render(start, end, logs, metas);
+    render(start, end, logs, metas, activities);
   } catch (e) {
     if (!root || range !== curRange) return;
     if (cached) toast('背景更新失敗：' + api.friendly(e), 'error');
@@ -42,19 +43,23 @@ async function load() {
   }
 }
 
-function render(start, end, logs, metas) {
+function render(start, end, logs, metas, activities = []) {
   const st = getSettings();
   const metaBy = Object.fromEntries(metas.map((m) => [m.date, m]));
+  const actBy = Object.fromEntries((activities || []).map((a) => [a.date, a]));
   const days = [];
   for (let i = 0; i < range; i++) {
     const date = addDays(start, i);
     const m = metaBy[date];
+    const a = actBy[date];
     const dt = (m && m.day_type) || '休息日';
     const tg = hasTargets(m) ? targetsFromMeta(m) : targetsForDay(st, dt);
     const dayLogs = logs.filter((l) => l.date === date);
     days.push({
       date, dt, tg, has: dayLogs.length > 0, sum: sumLogs(dayLogs),
       water: Number(m && m.water_ml) || 0,
+      steps: Number(a && a.steps) || 0,
+      minutes: Number(a && a.exercise_minutes) || 0,
       hide: dt === 'Cheat Day' && st.cheat.hideWarn
     });
   }
@@ -74,6 +79,7 @@ function render(start, end, logs, metas) {
     color: d.sum.calories > d.tg.calories && !d.hide ? '#B87D70' : '#CFCFCB'
   }));
   const proData = days.map((d) => ({ lab: label(d), sub: DAY_SHORT[d.dt], val: d.sum.protein, tgt: d.tg.protein, color: '#7B8FA1' }));
+  const actData = days.map((d) => ({ lab: label(d), sub: DAY_SHORT[d.dt], steps: d.steps, minutes: d.minutes }));
 
   // 體重與 7 天移動平均（以日曆 7 天窗口內有資料的平均）
   const wmap = {};
@@ -114,6 +120,9 @@ function render(start, end, logs, metas) {
       h('span', null, h('i', { style: 'background:#1C1C1C' }), '當日目標')]),
     chartCard('體重與 7 天移動平均', weightChart(pts), [
       h('span', null, h('i', { style: 'background:#9A929E;height:8px;border-radius:50%;width:8px' }), '每日體重'),
-      h('span', null, h('i', { style: 'background:#222222' }), '7 天移動平均')])
+      h('span', null, h('i', { style: 'background:#222222' }), '7 天移動平均')]),
+    chartCard('步數與運動紀錄', activityChart(actData), [
+      h('span', null, h('i', { style: 'background:#B8C2CC' }), '每日步數（左軸）'),
+      h('span', null, h('i', { style: 'background:#6E7D6B' }), '運動分鐘（右軸）')])
   );
 }

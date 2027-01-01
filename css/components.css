@@ -8,6 +8,8 @@
   padding: 14px;
 }
 .card + .card { margin-top: var(--gap); }
+.grid2 > .card + .card { margin-top: 0; }
+.grid2 > .card { display: flex; flex-direction: column; }
 .card-title { font-size: 13px; color: var(--text-2); font-weight: 600; letter-spacing: .04em; margin-bottom: 8px; }
 
 /* 按鈕 */

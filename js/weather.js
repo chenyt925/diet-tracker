@@ -12,8 +12,8 @@ export const LAMP_LABELS = { auto: '自動', on: '開燈', off: '關燈' };
 
 export function mapWmoCodeToWeather(code) {
   if (code === 0 || code === 1) return 'sunny';
-  if (code === 2 || code === 3 || code === 45 || code === 48) return 'cloudy';
-  if (code >= 51) return 'rainy';
+  if (code === 2 || code === 3 || code === 45 || code === 48 || code === 51) return 'cloudy';
+  if (code >= 53) return 'rainy';
   return 'cloudy';
 }
 

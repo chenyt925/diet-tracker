@@ -1,7 +1,6 @@
 package com.diet.catwallpaper;
 
 import android.Manifest;
-import android.app.Activity;
 import android.app.WallpaperManager;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -24,8 +23,12 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.activity.ComponentActivity;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.health.connect.client.PermissionController;
+import java.util.Set;
 
-public class MainActivity extends Activity {
+public class MainActivity extends ComponentActivity {
     public static final String PREFS_NAME = "cat_wallpaper_prefs";
     public static final String KEY_URL = "wallpaper_url";
     public static final String KEY_GAS_URL = "gas_url";
@@ -44,13 +47,27 @@ public class MainActivity extends Activity {
     private EditText urlInput;
     private EditText gasUrlInput;
     private EditText gasTokenInput;
+    private TextView hcStatus;
     private TextView locStatus;
     private TextView infoStatus;
+    private ActivityResultLauncher<Set<String>> hcPermLauncher;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        hcPermLauncher = registerForActivityResult(
+            PermissionController.createRequestPermissionResultContract(),
+            granted -> {
+                updateHcStatus();
+                if (granted.containsAll(HealthSyncManager.PERMISSIONS)) {
+                    Toast.makeText(this, "已授權 Health Connect", Toast.LENGTH_SHORT).show();
+                    runHealthSync(7);
+                } else {
+                    Toast.makeText(this, "尚未授予完整 Health Connect 權限", Toast.LENGTH_SHORT).show();
+                }
+            }
+        );
 
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(Color.parseColor("#F2F2F0"));
@@ -205,6 +222,42 @@ public class MainActivity extends Activity {
 
         root.addView(gasCard, gasCardLp);
 
+        LinearLayout hcCard = new LinearLayout(this);
+        hcCard.setOrientation(LinearLayout.VERTICAL);
+        hcCard.setBackground(roundRect("#FFFFFF", "#E2E0DC", 14));
+        hcCard.setPadding(dp(16), dp(16), dp(16), dp(16));
+        LinearLayout.LayoutParams hcCardLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        hcCardLp.topMargin = dp(14);
+
+        TextView hcTitle = new TextView(this);
+        hcTitle.setText("Health Connect 活動同步");
+        hcTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        hcTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        hcTitle.setTextColor(Color.parseColor("#1C1816"));
+        hcCard.addView(hcTitle);
+
+        hcStatus = new TextView(this);
+        hcStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        hcStatus.setTextColor(Color.parseColor("#6E6B66"));
+        hcStatus.setPadding(0, dp(4), 0, 0);
+        hcCard.addView(hcStatus);
+
+        Button hcPermBtn = makeButton("授權 Health Connect", false);
+        hcPermBtn.setOnClickListener(v -> requestHealthPermissions());
+        hcCard.addView(hcPermBtn, buttonLp(10));
+
+        Button hcSyncBtn = makeButton("立即同步近 7 天活動", true);
+        hcSyncBtn.setOnClickListener(v -> {
+            if (saveCurrentUrl(false) == null) return;
+            runHealthSync(7);
+        });
+        hcCard.addView(hcSyncBtn, buttonLp(8));
+
+        root.addView(hcCard, hcCardLp);
+
         LinearLayout locCard = new LinearLayout(this);
         locCard.setOrientation(LinearLayout.VERTICAL);
         locCard.setBackground(roundRect("#FFFFFF", "#E2E0DC", 14));
@@ -245,12 +298,46 @@ public class MainActivity extends Activity {
         setContentView(scroll);
 
         updateLocationStatus();
+        updateHcStatus();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         updateLocationStatus();
+        updateHcStatus();
+    }
+
+    private void requestHealthPermissions() {
+        if (!HealthSyncManager.isAvailable(this)) {
+            Toast.makeText(this, "請先安裝或啟用 Health Connect", Toast.LENGTH_SHORT).show();
+            HealthSyncManager.openInstallPage(this);
+            return;
+        }
+        hcPermLauncher.launch(HealthSyncManager.PERMISSIONS);
+    }
+
+    private void runHealthSync(int days) {
+        hcStatus.setText("同步近 " + days + " 天活動資料中...");
+        HealthSyncManager.syncDays(this, days, (ok, message) -> {
+            updateHcStatus();
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+            infoStatus.setText(message);
+        });
+    }
+
+    private void updateHcStatus() {
+        if (hcStatus == null) return;
+        if (!HealthSyncManager.isAvailable(this)) {
+            hcStatus.setText("目前狀態：尚未安裝或啟用 Health Connect");
+            return;
+        }
+        String last = HealthSyncManager.lastSyncMessage(this);
+        HealthSyncManager.checkPermissions(this, granted -> {
+            if (hcStatus == null) return;
+            String state = granted ? "已授權（讀取步數、活動熱量、運動）" : "未授權（請先授權以同步 Samsung Health）";
+            hcStatus.setText("目前狀態：" + state + "\n" + last);
+        });
     }
 
     private String saveCurrentUrl(boolean clearCacheFlag) {

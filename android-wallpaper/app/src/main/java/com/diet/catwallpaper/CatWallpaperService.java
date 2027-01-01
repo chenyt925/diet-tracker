@@ -80,6 +80,7 @@ public class CatWallpaperService extends WallpaperService {
                 syncUrlAndReload(false);
                 webView.onResume();
                 webView.resumeTimers();
+                HealthSyncManager.autoSyncTodayIfDue(CatWallpaperService.this);
             } else {
                 webView.onPause();
                 webView.pauseTimers();

@@ -171,6 +171,32 @@ async function syncWeather() {
   } catch { /* ignore */ }
 }
 
+// 觸摸貓咪互動：開心搖尾／抖耳 + 浮出三顆莫蘭迪愛心
+let happyTimer = null;
+function petCat() {
+  const catGroup = roomHost.querySelector('.cat');
+  const catSvg = roomHost.querySelector('.cat-svg');
+  if (!catGroup || !catSvg) return;
+
+  catSvg.classList.remove('is-happy');
+  void catSvg.getBoundingClientRect();
+  catSvg.classList.add('is-happy');
+  clearTimeout(happyTimer);
+  happyTimer = setTimeout(() => { if (catSvg.isConnected) catSvg.classList.remove('is-happy'); }, 1200);
+
+  const fx = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  fx.setAttribute('class', 'fx ls-hearts');
+  fx.style.pointerEvents = 'none';
+  fx.innerHTML = [[-28, -110, 0], [-6, -122, 0.25], [18, -110, 0.5]].map(([x, y, d]) =>
+    `<g transform="translate(${x},${y})"><path class="heart" style="animation:rise 2.2s ease-out ${d}s 1 both;opacity:0" d="M0,5 C-9,-3 -5,-10 0,-5 C5,-10 9,-3 0,5Z" fill="#9A929E"/></g>`).join('');
+  catGroup.appendChild(fx);
+  setTimeout(() => fx.remove(), 2800);
+}
+
+roomHost.addEventListener('click', (e) => {
+  if (e.target.closest('.cat')) petCat();
+});
+
 // 初始立即繪製（無閃爍）
 render();
 syncWeather();

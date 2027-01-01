@@ -1,7 +1,7 @@
 import { h, fmt, field, numInput, textInput, toast, withBusy, pageTitle } from '../ui.js';
 import * as api from '../api.js';
 import { cfg } from '../config.js';
-import { getSettings, saveSettings } from '../store.js';
+import { getSettings, saveSettings, getPetCache } from '../store.js';
 import { ACTIVITY, GOALS, suggest, tdeeOf, bmr, cheatCalories } from '../calc.js';
 import { navigate } from '../router.js';
 
@@ -142,8 +142,36 @@ function mount(root, params = {}) {
   }
   const kv = (k, v) => h('div', { class: 'kv' }, h('span', { class: 'muted' }, k), h('b', null, v));
 
+  const copyLockscreen = async () => {
+    const pet = getPetCache() || {};
+    const cat = pet.active_cat || 'cat_oat';
+    const decor = Array.isArray(pet.placed_decor) ? pet.placed_decor : [];
+    const wp = decor.find((id) => /^wp_[1-4]$/.test(id)) || '';
+    const qs = new URLSearchParams();
+    qs.set('cat', cat);
+    if (decor.length) qs.set('decor', decor.join(','));
+    if (wp) qs.set('wp', wp);
+    qs.set('barcode', '/YO8Y9O2');
+    qs.set('label', '(925)手機條碼:/YO8Y9O2');
+    qs.set('top', '31.5');
+    qs.set('barcodeTop', '60');
+    const url = new URL('./lockscreen.html?' + qs.toString(), location.href).href;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast('已複製鎖屏桌布網址');
+    } catch {
+      window.prompt('請手動複製以下網址：', url);
+    }
+  };
+  const lockCard = h('div', { class: 'card stack' },
+    h('div', { class: 'card-title', style: 'margin:0' }, '動態鎖屏桌布'),
+    h('div', { class: 'hint' }, '將目前選用的貓咪、擺飾、壁紙與手機載具條碼組成獨立滿版頁面，可直接貼入動態桌布 App 使用。'),
+    h('div', { class: 'grid2' },
+      h('button', { class: 'btn ghost sm', onClick: copyLockscreen }, '複製鎖屏桌布網址'),
+      h('a', { class: 'btn ghost sm', href: './lockscreen.html', target: '_blank', rel: 'noopener', style: 'text-decoration:none;text-align:center' }, '開啟預覽')));
+
   update();
-  root.replaceChildren(pageTitle('設定'), conn, h('div', { style: 'height:12px' }), wizard, h('div', { style: 'height:12px' }), base,
+  root.replaceChildren(pageTitle('設定'), conn, h('div', { style: 'height:12px' }), lockCard, h('div', { style: 'height:12px' }), wizard, h('div', { style: 'height:12px' }), base,
     h('div', { style: 'height:12px' }), modes, saveBtn,
     h('p', { class: 'hint', style: 'text-align:center;margin-top:12px' }, '設定會同步儲存於雲端，換裝置時自動帶入。'));
   if (params.firstRun) window.scrollTo(0, 0);

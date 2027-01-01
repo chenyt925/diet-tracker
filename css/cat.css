@@ -276,7 +276,7 @@
 }
 
 /* 天氣窗戶微動畫 */
-.room-window { cursor: pointer; }
+.room-window { cursor: pointer; overflow: visible; }
 .room-window .win-doll {
   transform-box: fill-box;
   transform-origin: 50% 0%;

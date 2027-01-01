@@ -153,8 +153,8 @@ function mount(root, params = {}) {
     if (wp) qs.set('wp', wp);
     qs.set('barcode', '/YO8Y9O2');
     qs.set('label', '(925)手機條碼:/YO8Y9O2');
-    qs.set('top', '31.5');
-    qs.set('barcodeTop', '60');
+    qs.set('top', '34.5');
+    qs.set('barcodeTop', '63');
     const url = new URL('./lockscreen.html?' + qs.toString(), location.href).href;
     try {
       await navigator.clipboard.writeText(url);

@@ -49,8 +49,8 @@ const normDecor = (raw) => {
   return out;
 };
 
-const roomTop = Number(params.get('top')) || 31.5;
-const barcodeTop = Number(params.get('barcodeTop')) || 60;
+const roomTop = Number(params.get('top')) || 34.5;
+const barcodeTop = Number(params.get('barcodeTop')) || 63;
 const barcodeVal = params.get('barcode') || '/YO8Y9O2';
 const labelVal = params.get('label') || `(925)手機條碼:${barcodeVal}`;
 

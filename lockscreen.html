@@ -32,7 +32,7 @@
     left: 0;
     right: 0;
     top: 0;
-    height: calc(var(--room-top, 31.5dvh) + var(--room-w, min(100vw, 44dvh)) * 0.46875 + 1px);
+    height: calc(var(--room-top, 34.5dvh) + var(--room-w, min(100vw, 44dvh)) * 0.46875 + 1px);
     overflow: hidden;
     z-index: 0;
   }
@@ -41,7 +41,7 @@
     position: absolute;
     left: 0;
     right: 0;
-    top: calc(var(--room-top, 31.5dvh) + var(--room-w, min(100vw, 44dvh)) * 0.46875);
+    top: calc(var(--room-top, 34.5dvh) + var(--room-w, min(100vw, 44dvh)) * 0.46875);
     bottom: 0;
     z-index: 0;
   }
@@ -50,7 +50,7 @@
     position: absolute;
     left: 50%;
     transform: translateX(-50%);
-    top: var(--room-top, 31.5dvh);
+    top: var(--room-top, 34.5dvh);
     width: var(--room-w, min(100vw, 44dvh));
     line-height: 0;
     z-index: 1;
@@ -64,7 +64,7 @@
   .barcode-wrap {
     position: absolute;
     left: 50%;
-    top: var(--barcode-top, 60dvh);
+    top: var(--barcode-top, 63dvh);
     transform: translateX(-50%);
     z-index: 3;
     background: rgba(255, 255, 255, 0.94);
@@ -79,9 +79,9 @@
     width: 60vw;
     min-width: 220px;
     max-width: 340px;
-    height: 7.5dvh;
-    min-height: 56px;
-    max-height: 76px;
+    height: 9dvh;
+    min-height: 67px;
+    max-height: 92px;
     line-height: 0;
   }
   #barcode-svg svg {

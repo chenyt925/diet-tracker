@@ -64,7 +64,7 @@ export const tab = {
 };
 
 function runCleanup() { if (cleanup) { const c = cleanup; cleanup = null; try { c(); } catch (e) { /* ignore */ } } }
-function show(...nodes) { runCleanup(); root.replaceChildren(...nodes); window.scrollTo(0, 0); }
+function show(...nodes) { runCleanup(); root.replaceChildren(...nodes.flat(Infinity).filter((n) => n !== null && n !== undefined && n !== false)); window.scrollTo(0, 0); }
 const needCfg = () => { if (!cfg.ready()) { toast('請先到「設定」完成後端連線', 'error'); return false; } return true; };
 const zero = () => ({ calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 });
 
@@ -132,7 +132,7 @@ function foodForm(f, back) {
     totals.replaceChildren(h('div', { class: 'muted small' }, `本次合計（每份 x ${servings}）`),
       h('div', null, h('b', null, fmt(per.calories * servings, 0)), ' kcal　蛋白質 ', fmt(per.protein * servings, 1),
         ' g　碳水 ', fmt(per.carbs * servings, 1), ' g　脂肪 ', fmt(per.fat * servings, 1), ' g　纖維 ', fmt(per.fiber * servings, 1), ' g'),
-      ex ? h('div', { class: 'small muted', style: 'margin-top:4px' }, ex) : null);
+      ...(ex ? [h('div', { class: 'small muted', style: 'margin-top:4px' }, ex)] : []));
   };
   const mk = (k, label) => { const i = numInput(per[k], { onInput: () => { per[k] = Number(i.value) || 0; redraw(); } }); inputs[k] = i; return field(label, i); };
   const mkx = (e) => {
@@ -256,7 +256,7 @@ function viewBuilder() {
     totalBox.replaceChildren(
       h('div', null, h('span', { class: 'muted' }, '總熱量：'), h('b', null, fmt(t.calories)), ' 大卡'),
       h('div', { class: 'small muted', style: 'margin-top:2px' }, `碳水 ${fmt(t.carbs, 1)} 克、脂肪 ${fmt(t.fat, 1)} 克、蛋白質 ${fmt(t.protein, 1)} 克、纖維 ${fmt(t.fiber, 1)} 克`),
-      ex ? h('div', { class: 'small muted', style: 'margin-top:2px' }, ex) : null);
+      ...(ex ? [h('div', { class: 'small muted', style: 'margin-top:2px' }, ex)] : []));
   };
 
   const rowEl = (b) => {
@@ -283,7 +283,7 @@ function viewBuilder() {
   ];
   const renderList = () => {
     listEl.replaceChildren(...basket.map(rowEl),
-      basket.length ? null : h('div', { class: 'empty' }, '尚未加入任何食物'),
+      ...(basket.length ? [] : [h('div', { class: 'empty' }, '尚未加入任何食物')]),
       ...adders);
     redrawTotals();
   };
@@ -799,7 +799,7 @@ function cookEditor(r) {
     const line = (lab, o) => h('div', null, h('span', { class: 'muted' }, lab + '　'), h('b', null, fmt(o.calories)), ' kcal　蛋白質 ', fmt(o.protein, 1), '　碳水 ', fmt(o.carbs, 1), '　脂肪 ', fmt(o.fat, 1), '　纖維 ', fmt(o.fiber, 1));
     const ex = extraLine(eat);
     totalsBox.replaceChildren(line('全部食材', s), line('每一份', ps), h('div', { style: 'margin-top:4px' }, line('本次食用', eat)),
-      ex ? h('div', { class: 'small muted', style: 'margin-top:4px' }, ex) : null);
+      ...(ex ? [h('div', { class: 'small muted', style: 'margin-top:4px' }, ex)] : []));
     totalsBox._eat = eat; totalsBox._ps = ps;
   };
 

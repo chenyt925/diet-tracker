@@ -128,8 +128,7 @@ function render() {
     activityCard(),
     h('div', { class: 'grid2', style: 'margin-top:12px' }, waterCard(), weightCard()),
     ...MEALS.map(mealSection),
-    SEL.on ? h('div', { style: 'height:76px' }) : null,
-    SEL.on ? selBar() : null
+    ...(SEL.on ? [h('div', { style: 'height:76px' }), selBar()] : [])
   );
 }
 

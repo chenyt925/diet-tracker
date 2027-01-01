@@ -112,6 +112,56 @@ function foodForm(f, back) {
     }, `採用${b.label}`)));
   }
 
+  const saveToDbOnly = async () => {
+    const savedFood = await withBusy(
+      api.call('food_save', { food: { item_type: '單品', barcode: st.barcode, food_name: st.name.trim(), brand: st.brand, serving_size: st.serving, ...Object.fromEntries(NUT.map((k) => [k, round1(per[k])])) } }),
+      '儲存至個人食物庫'
+    );
+    if (savedFood) upsertFoodCache(savedFood);
+    return savedFood;
+  };
+
+  let actions;
+  if (f.splitSave) {
+    actions = h('div', { class: 'stack', style: 'margin-top:12px;gap:8px' },
+      h('button', {
+        class: 'btn ghost block', onClick: async () => {
+          if (!st.name.trim()) { toast('請輸入食物名稱', 'error'); return; }
+          try {
+            await saveToDbOnly();
+            toast(`已加入個人食物庫：${st.name.trim()}`);
+            home();
+          } catch (e) { toast(api.friendly(e), 'error'); }
+        }
+      }, '加入個人食物庫'),
+      h('button', {
+        class: 'btn block', onClick: async () => {
+          if (!st.name.trim()) { toast('請輸入食物名稱', 'error'); return; }
+          if (!(servings > 0)) { toast('份數需大於 0', 'error'); return; }
+          const tot = Object.fromEntries(NUT.map((k) => [k, round1(per[k] * servings)]));
+          try {
+            await saveToDbOnly();
+            await saveLogs([{ food_name: st.name.trim(), barcode: st.barcode, servings, ...tot, source: f.source }]);
+          } catch (e) { toast(api.friendly(e), 'error'); }
+        }
+      }, '加入個人食物庫及餐點'));
+  } else {
+    actions = h('button', {
+      class: 'btn block', style: 'margin-top:12px', onClick: async () => {
+        if (!st.name.trim()) { toast('請輸入食物名稱', 'error'); return; }
+        if (!(servings > 0)) { toast('份數需大於 0', 'error'); return; }
+        const tot = Object.fromEntries(NUT.map((k) => [k, round1(per[k] * servings)]));
+        try {
+          if (st.saveDb) {
+            const savedFood = await api.call('food_save', { food: { item_type: '單品', barcode: st.barcode, food_name: st.name.trim(), brand: st.brand, serving_size: st.serving, ...Object.fromEntries(NUT.map((k) => [k, round1(per[k])])) } });
+            if (savedFood) upsertFoodCache(savedFood);
+          }
+          await saveLogs([{ food_name: st.name.trim(), barcode: st.barcode, servings, ...tot, source: f.source }]);
+        } catch (e) { toast(api.friendly(e), 'error'); }
+      }
+    }, '加入' + ctx.meal);
+  }
+
   redraw();
   show(
     backRow('確認並調整', back),
@@ -126,21 +176,8 @@ function foodForm(f, back) {
         mk('carbs', '每份碳水 (g)'), mk('fat', '每份脂肪 (g)'),
         mk('fiber', '每份纖維 (g)'), field('食用份數', serv)),
       totals,
-      h('label', { class: 'check' }, save, h('span', null, f.barcodeLabel ? '綁定條碼存入個人食物庫' : '同步存至個人食物庫'))),
-    h('button', {
-      class: 'btn block', style: 'margin-top:12px', onClick: async () => {
-        if (!st.name.trim()) { toast('請輸入食物名稱', 'error'); return; }
-        if (!(servings > 0)) { toast('份數需大於 0', 'error'); return; }
-        const tot = Object.fromEntries(NUT.map((k) => [k, round1(per[k] * servings)]));
-        try {
-          if (st.saveDb) {
-            const savedFood = await api.call('food_save', { food: { item_type: '單品', barcode: st.barcode, food_name: st.name.trim(), brand: st.brand, serving_size: st.serving, ...Object.fromEntries(NUT.map((k) => [k, round1(per[k])])) } });
-            if (savedFood) upsertFoodCache(savedFood);
-          }
-          await saveLogs([{ food_name: st.name.trim(), barcode: st.barcode, servings, ...tot, source: f.source }]);
-        } catch (e) { toast(api.friendly(e), 'error'); }
-      }
-    }, '加入' + ctx.meal));
+      f.splitSave ? null : h('label', { class: 'check' }, save, h('span', null, f.barcodeLabel ? '綁定條碼存入個人食物庫' : '同步存至個人食物庫'))),
+    actions);
 }
 
 /* ============================== 掃條碼（三層瀑布） ============================== */
@@ -187,7 +224,7 @@ async function lookup(code) {
   // 第 2 層：Open Food Facts
   const off = await withBusy(fetchOff(code), '查詢 Open Food Facts');
   if (off && off.valid) {
-    foodForm({ ...off.form, barcode: code, source: 'OpenFoodFacts', saveDb: false, note: '資料來自 Open Food Facts（群眾建檔），請核對營養標示後再送出。' }, viewBarcode);
+    foodForm({ ...off.form, barcode: code, source: 'OpenFoodFacts', saveDb: true, splitSave: true, note: '資料來自 Open Food Facts（群眾建檔），請核對營養標示後再送出。' }, viewBarcode);
     return;
   }
   // 第 3 層：引導拍營養標示
@@ -221,7 +258,7 @@ function missing(code, msg) {
       h('div', { class: 'row' }, ico('alert', 18), h('b', null, msg)),
       h('div', { class: 'muted' }, `條碼 ${code}。可直接拍攝包裝背面的營養標示，由 AI 解析並綁定此條碼存入個人食物庫。`),
       h('button', { class: 'btn block', onClick: () => viewLabel({ barcode: code }) }, ico('camera'), '拍攝營養標示'),
-      h('button', { class: 'btn ghost block', onClick: () => foodForm({ source: '手動', barcode: code, per: zero(), saveDb: true, barcodeLabel: true }, () => missing(code, msg)) }, '改為手動輸入'),
+      h('button', { class: 'btn ghost block', onClick: () => foodForm({ source: '手動', barcode: code, per: zero(), saveDb: true, barcodeLabel: true, splitSave: true }, () => missing(code, msg)) }, '改為手動輸入'),
       h('button', { class: 'btn ghost block', onClick: viewBarcode }, '重新掃描')));
 }
 
@@ -268,7 +305,7 @@ function viewLabel({ barcode }) {
           const bad = r.check_note && !/合理/.test(r.check_note);
           foodForm({
             food_name: r.food_name, brand: r.brand || '', barcode: barcode || '', serving_size: bases[0].serving_size,
-            per: bases[0].per, bases, servings: 1, source: 'AI標示', saveDb: true, barcodeLabel: true,
+            per: bases[0].per, bases, servings: 1, source: 'AI標示', saveDb: true, barcodeLabel: true, splitSave: true,
             note: notes.length ? 'AI 解析：' + notes.join('；') : null, warnNote: bad ? '熱量驗算有落差，請對照包裝確認數值。' : null
           }, () => viewLabel({ barcode }));
         } catch (e) { toast(api.friendly(e), 'error'); }

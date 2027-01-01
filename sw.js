@@ -1,5 +1,5 @@
 /* Service Worker：靜態資源基礎快取。更新程式碼後請調高 CACHE_VERSION。 */
-const CACHE_VERSION = 'diet-v55';
+const CACHE_VERSION = 'diet-v56';
 const PRECACHE = [
   './', './index.html', './lockscreen.html', './manifest.json',
   './css/tokens.css', './css/base.css', './css/components.css', './css/cat.css',

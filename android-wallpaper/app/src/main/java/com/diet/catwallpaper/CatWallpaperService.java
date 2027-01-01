@@ -21,6 +21,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import org.json.JSONObject;
 
 public class CatWallpaperService extends WallpaperService {
     @Override
@@ -123,7 +124,7 @@ public class CatWallpaperService extends WallpaperService {
                 releaseDisplay();
                 return;
             }
-            presentation = new WallpaperPresentation(CatWallpaperService.this, display);
+            presentation = new WallpaperPresentation(CatWallpaperService.this, display, prefs);
             presentation.show();
             webView = presentation.getWebView();
             syncUrlAndReload(true);
@@ -194,9 +195,11 @@ public class CatWallpaperService extends WallpaperService {
 
     private static class WallpaperPresentation extends Presentation {
         private WebView webView;
+        private final SharedPreferences prefs;
 
-        WallpaperPresentation(Context outerContext, Display display) {
+        WallpaperPresentation(Context outerContext, Display display, SharedPreferences prefs) {
             super(outerContext, display);
+            this.prefs = prefs;
         }
 
         @SuppressLint("SetJavaScriptEnabled")
@@ -223,6 +226,12 @@ public class CatWallpaperService extends WallpaperService {
                 public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                     return false;
                 }
+
+                @Override
+                public void onPageFinished(WebView view, String url) {
+                    super.onPageFinished(view, url);
+                    injectGasConfig(view);
+                }
             });
             webView.setWebChromeClient(new WebChromeClient() {
                 @Override
@@ -236,6 +245,28 @@ public class CatWallpaperService extends WallpaperService {
                 ViewGroup.LayoutParams.MATCH_PARENT
             );
             setContentView(webView, lp);
+        }
+
+        private void injectGasConfig(WebView view) {
+            if (prefs == null) return;
+            String gasUrl = prefs.getString(MainActivity.KEY_GAS_URL, "").trim();
+            String gasToken = prefs.getString(MainActivity.KEY_GAS_TOKEN, "").trim();
+            if (gasUrl.isEmpty() || gasToken.isEmpty()) return;
+            try {
+                JSONObject obj = new JSONObject();
+                obj.put("url", gasUrl);
+                obj.put("token", gasToken);
+                String targetJson = obj.toString();
+                String js = "(function(){"
+                    + "try{"
+                    + "var next=" + JSONObject.quote(targetJson) + ";"
+                    + "var cur=localStorage.getItem('dc_cfg_v1');"
+                    + "if(cur!==next){localStorage.setItem('dc_cfg_v1',next);location.reload();}"
+                    + "}catch(e){}"
+                    + "})();";
+                view.evaluateJavascript(js, null);
+            } catch (Throwable ignored) {
+            }
         }
 
         WebView getWebView() {

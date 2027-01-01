@@ -11,13 +11,14 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.View;
 import android.webkit.ServiceWorkerController;
 import android.webkit.WebStorage;
 import android.webkit.WebView;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -27,6 +28,8 @@ import android.widget.Toast;
 public class MainActivity extends Activity {
     public static final String PREFS_NAME = "cat_wallpaper_prefs";
     public static final String KEY_URL = "wallpaper_url";
+    public static final String KEY_GAS_URL = "gas_url";
+    public static final String KEY_GAS_TOKEN = "gas_token";
     public static final String KEY_RELOAD_SEQ = "reload_seq";
     public static final String KEY_CLEAR_CACHE = "clear_cache_flag";
 
@@ -39,6 +42,8 @@ public class MainActivity extends Activity {
 
     private SharedPreferences prefs;
     private EditText urlInput;
+    private EditText gasUrlInput;
+    private EditText gasTokenInput;
     private TextView locStatus;
     private TextView infoStatus;
 
@@ -112,6 +117,94 @@ public class MainActivity extends Activity {
 
         root.addView(card);
 
+        LinearLayout gasCard = new LinearLayout(this);
+        gasCard.setOrientation(LinearLayout.VERTICAL);
+        gasCard.setBackground(roundRect("#FFFFFF", "#E2E0DC", 14));
+        gasCard.setPadding(dp(16), dp(16), dp(16), dp(16));
+        LinearLayout.LayoutParams gasCardLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        gasCardLp.topMargin = dp(14);
+
+        TextView gasTitle = new TextView(this);
+        gasTitle.setText("雲端同步（GAS 連線，選填）");
+        gasTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        gasTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        gasTitle.setTextColor(Color.parseColor("#1C1816"));
+        gasCard.addView(gasTitle);
+
+        TextView gasHint = new TextView(this);
+        gasHint.setText("填寫後，在 PWA 換貓種、壁紙、擺飾或餵食，鎖屏亮屏時會自動同步最新狀態。");
+        gasHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        gasHint.setTextColor(Color.parseColor("#6E6B66"));
+        gasHint.setPadding(0, dp(4), 0, dp(8));
+        gasCard.addView(gasHint);
+
+        TextView gasUrlLabel = new TextView(this);
+        gasUrlLabel.setText("GAS Web App 網址");
+        gasUrlLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        gasUrlLabel.setTextColor(Color.parseColor("#1C1816"));
+        gasCard.addView(gasUrlLabel);
+
+        gasUrlInput = new EditText(this);
+        gasUrlInput.setText(prefs.getString(KEY_GAS_URL, ""));
+        gasUrlInput.setHint("https://script.google.com/macros/s/.../exec");
+        gasUrlInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        gasUrlInput.setTextColor(Color.parseColor("#1C1816"));
+        gasUrlInput.setBackground(roundRect("#F7F6F4", "#D6D3CE", 10));
+        gasUrlInput.setPadding(dp(12), dp(10), dp(12), dp(10));
+        gasUrlInput.setSingleLine(true);
+        LinearLayout.LayoutParams gasInputLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        gasInputLp.topMargin = dp(4);
+        gasCard.addView(gasUrlInput, gasInputLp);
+
+        TextView gasTokenLabel = new TextView(this);
+        gasTokenLabel.setText("Token");
+        gasTokenLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        gasTokenLabel.setTextColor(Color.parseColor("#1C1816"));
+        gasTokenLabel.setPadding(0, dp(10), 0, 0);
+        gasCard.addView(gasTokenLabel);
+
+        gasTokenInput = new EditText(this);
+        gasTokenInput.setText(prefs.getString(KEY_GAS_TOKEN, ""));
+        gasTokenInput.setHint("貼上與 PWA 設定相同的 Token");
+        gasTokenInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        gasTokenInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        gasTokenInput.setTextColor(Color.parseColor("#1C1816"));
+        gasTokenInput.setBackground(roundRect("#F7F6F4", "#D6D3CE", 10));
+        gasTokenInput.setPadding(dp(12), dp(10), dp(12), dp(10));
+        gasTokenInput.setSingleLine(true);
+        gasCard.addView(gasTokenInput, gasInputLp);
+
+        CheckBox showToken = new CheckBox(this);
+        showToken.setText("顯示 Token");
+        showToken.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        showToken.setTextColor(Color.parseColor("#6E6B66"));
+        showToken.setOnCheckedChangeListener((btn, checked) -> {
+            int pos = gasTokenInput.getSelectionEnd();
+            gasTokenInput.setInputType(
+                checked
+                    ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                    : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD
+            );
+            gasTokenInput.setSelection(Math.max(0, pos));
+        });
+        gasCard.addView(showToken);
+
+        Button saveGasBtn = makeButton("儲存連線並套用", false);
+        saveGasBtn.setOnClickListener(v -> {
+            if (saveCurrentUrl(false) == null) return;
+            Toast.makeText(this, "已儲存 GAS 連線設定，切回桌布即會同步", Toast.LENGTH_SHORT).show();
+            infoStatus.setText("已儲存 GAS 連線：亮屏或返回桌布即會自動同步最新貓房。");
+        });
+        gasCard.addView(saveGasBtn, buttonLp(6));
+
+        root.addView(gasCard, gasCardLp);
+
         LinearLayout locCard = new LinearLayout(this);
         locCard.setOrientation(LinearLayout.VERTICAL);
         locCard.setBackground(roundRect("#FFFFFF", "#E2E0DC", 14));
@@ -166,9 +259,17 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "請輸入以 https:// 開頭的網址", Toast.LENGTH_SHORT).show();
             return null;
         }
+        String gasUrl = gasUrlInput.getText().toString().trim();
+        String gasToken = gasTokenInput.getText().toString().trim();
+        if (!gasUrl.isEmpty() && !gasUrl.startsWith("https://")) {
+            Toast.makeText(this, "GAS 網址需以 https:// 開頭", Toast.LENGTH_SHORT).show();
+            return null;
+        }
         long nextSeq = prefs.getLong(KEY_RELOAD_SEQ, 0) + 1;
         prefs.edit()
             .putString(KEY_URL, raw)
+            .putString(KEY_GAS_URL, gasUrl)
+            .putString(KEY_GAS_TOKEN, gasToken)
             .putLong(KEY_RELOAD_SEQ, nextSeq)
             .putBoolean(KEY_CLEAR_CACHE, clearCacheFlag)
             .apply();

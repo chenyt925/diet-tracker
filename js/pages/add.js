@@ -57,11 +57,9 @@ function home() {
       h('button', { class: 'btn', type: 'button', onClick: goSearch }, ico('search', 16), '搜尋')),
     h('div', { class: 'section-title' }, '選擇輸入方式'),
     h('div', { class: 'method-grid' },
-      method('barcode', '掃條碼', '包裝食品，三層查詢', viewBarcode),
-      method('camera', '拍營養標示', '無條碼或超商鮮食', () => viewLabel({})),
+      method('barcode', '掃條碼 / 拍標示', '包裝食品或超商鮮食', viewBarcode),
       method('utensils', '外食估算', '拍餐點或文字描述', viewEatOut),
       method('chef', '自煮食材', '拍食材，依克數換算', viewCook),
-      method('book', '食物庫搜尋', '個人庫、常見食材與線上', () => viewLibrary()),
       method('pencil', '手動輸入', '自行填寫數值', () => foodForm({ source: '手動', per: zero(), servings: 1, saveDb: false }, home))));
 }
 
@@ -300,13 +298,23 @@ function viewEatOut() {
 }
 
 function eatOutEditor(r) {
-  const rows = r.items.map((i) => ({ name: i.name, grams: i.grams, ...Object.fromEntries(NUT.map((k) => [k, Number(i[k]) || 0])), on: true }));
+  const rows = r.items.map((i) => ({
+    name: i.name,
+    baseGrams: Number(i.grams) || 0,
+    servings: 1,
+    ...Object.fromEntries(NUT.map((k) => [k, Number(i[k]) || 0])),
+    on: true
+  }));
   let mult = 1;
+  let saveDb = false;
+  let saveName = (r.dish_summary || (rows[0] && rows[0].name) || '').trim();
   const total = h('div', { class: 'total-box' });
+  const rowUpdaters = [];
   const redraw = () => {
     const s = zero();
-    rows.filter((x) => x.on).forEach((x) => NUT.forEach((k) => { s[k] += x[k] * mult; }));
-    total.replaceChildren(h('div', { class: 'muted small' }, '合計（含份量倍數）'),
+    rows.filter((x) => x.on).forEach((x) => NUT.forEach((k) => { s[k] += x[k] * x.servings * mult; }));
+    rowUpdaters.forEach((fn) => fn());
+    total.replaceChildren(h('div', { class: 'muted small' }, '合計（含個別份量與整體倍數）'),
       h('div', null, h('b', null, fmt(s.calories)), ' kcal　蛋白質 ', fmt(s.protein, 1), ' g　碳水 ', fmt(s.carbs, 1), ' g　脂肪 ', fmt(s.fat, 1), ' g　纖維 ', fmt(s.fiber, 1), ' g'));
   };
   const list = h('div', { class: 'list' }, rows.map((x) => {
@@ -314,29 +322,77 @@ function eatOutEditor(r) {
     const mini = (k, lab) => { const i = numInput(x[k], { onInput: () => { x[k] = Number(i.value) || 0; redraw(); } }); return field(lab, i); };
     const chk = h('input', { type: 'checkbox', checked: true, onChange: () => { x.on = chk.checked; redraw(); } });
     const nm = textInput(x.name, { onInput: () => { x.name = nm.value; } });
-    row.append(h('div', { class: 'row' }, chk, h('div', { class: 'grow' }, nm), h('span', { class: 'muted small' }, `約 ${fmt(x.grams)} g`)),
-      h('div', { class: 'mini-grid', style: 'grid-template-columns:repeat(5,1fr)' },
-        mini('calories', 'kcal'), mini('protein', '蛋白'), mini('carbs', '碳水'), mini('fat', '脂肪'), mini('fiber', '纖維')));
+    const sv = numInput(x.servings, { step: '0.25', onInput: () => { x.servings = Math.max(0, Number(sv.value) || 0); redraw(); } });
+    const gramLbl = h('span', { class: 'muted small' });
+    const subLbl = h('div', { class: 'small muted', style: 'margin-top:4px' });
+    rowUpdaters.push(() => {
+      const f = x.servings * mult;
+      gramLbl.textContent = `約 ${fmt(x.baseGrams * f)} g`;
+      subLbl.textContent = x.on
+        ? `小計：${fmt(x.calories * f)} kcal　蛋白 ${fmt(x.protein * f, 1)}　碳水 ${fmt(x.carbs * f, 1)}　脂肪 ${fmt(x.fat * f, 1)}　纖維 ${fmt(x.fiber * f, 1)}`
+        : '未勾選（不計入合計）';
+    });
+    row.append(
+      h('div', { class: 'row' }, chk, h('div', { class: 'grow' }, nm), gramLbl),
+      h('div', { class: 'row', style: 'margin-top:6px' },
+        h('span', { class: 'small muted' }, '個別份量'),
+        h('div', { style: 'width:90px' }, sv),
+        h('span', { class: 'small muted' }, '倍（例如吃一半填 0.5）')),
+      h('div', { class: 'mini-grid', style: 'grid-template-columns:repeat(5,1fr);margin-top:6px' },
+        mini('calories', 'kcal'), mini('protein', '蛋白'), mini('carbs', '碳水'), mini('fat', '脂肪'), mini('fiber', '纖維')),
+      subLbl);
     return row;
   }));
-  const mI = numInput(1, { step: '0.25', onInput: () => { mult = Number(mI.value) || 0; redraw(); } });
+  const mI = numInput(1, { step: '0.25', onInput: () => { mult = Math.max(0, Number(mI.value) || 0); redraw(); } });
+  const saveChk = h('input', { type: 'checkbox', checked: false, onChange: () => { saveDb = saveChk.checked; saveNameWrap.classList.toggle('hidden', !saveDb); } });
+  const saveNameI = textInput(saveName, { placeholder: '存入食物庫的名稱（例如：滷雞腿便當）', onInput: () => { saveName = saveNameI.value; } });
+  const saveNameWrap = h('div', { class: 'hidden' }, field('食物庫名稱', saveNameI));
   redraw();
   show(
     backRow('確認估算明細', viewEatOut),
     r.dish_summary ? h('div', { class: 'note-box' }, r.dish_summary) : null,
     r.oil_note ? h('div', { class: 'note-box warn', style: 'margin-top:8px' }, '油脂提醒：' + r.oil_note) : null,
-    h('div', { class: 'section-title' }, '細項（可取消勾選或直接改數字）'),
+    h('div', { class: 'section-title' }, '細項（可個別調整份量、取消勾選或改數值）'),
     list,
-    h('div', { class: 'card stack', style: 'margin-top:12px' }, field('份量倍數（例如只吃一半填 0.5）', mI), total),
+    h('div', { class: 'card stack', style: 'margin-top:12px' },
+      field('整體份量倍數（套用所有已勾選項目）', mI),
+      total,
+      h('label', { class: 'check' }, saveChk, h('span', null, '同步存入個人食物庫（多項時存為套餐）')),
+      saveNameWrap),
     h('button', {
       class: 'btn block', style: 'margin-top:12px', onClick: async () => {
-        const sel = rows.filter((x) => x.on);
-        if (!sel.length) { toast('至少選擇一項', 'error'); return; }
+        const sel = rows.filter((x) => x.on && x.servings > 0);
+        if (!sel.length) { toast('至少選擇一項（且份量需大於 0）', 'error'); return; }
+        const logItems = sel.map((x) => {
+          const f = x.servings * mult;
+          return {
+            food_name: x.name || '外食',
+            servings: Number(f.toFixed(2)),
+            source: 'AI外食',
+            notes: `約 ${fmt(x.baseGrams * f)} g`,
+            ...Object.fromEntries(NUT.map((k) => [k, round1(x[k] * f)]))
+          };
+        });
         try {
-          await saveLogs(sel.map((x) => ({
-            food_name: x.name || '外食', servings: mult, source: 'AI外食',
-            notes: `約 ${fmt(x.grams)} g`, ...Object.fromEntries(NUT.map((k) => [k, round1(x[k] * mult)]))
-          })));
+          if (saveDb) {
+            const dbName = saveName.trim() || (logItems.length === 1 ? logItems[0].food_name : '外食套餐');
+            const totNut = Object.fromEntries(NUT.map((k) => [k, round1(logItems.reduce((a, b) => a + b[k], 0))]));
+            const food = logItems.length === 1
+              ? { item_type: '單品', food_name: dbName, serving_size: logItems[0].notes || '1 份', ...totNut }
+              : {
+                  item_type: '套餐',
+                  food_name: dbName,
+                  serving_size: `共 ${logItems.length} 項`,
+                  ...totNut,
+                  combo_items_json: JSON.stringify(logItems.map((i) => ({
+                    food_name: i.food_name, barcode: '', servings: i.servings,
+                    calories: i.calories, protein: i.protein, carbs: i.carbs, fat: i.fat, fiber: i.fiber
+                  })))
+                };
+            const savedFood = await api.call('food_save', { food });
+            if (savedFood) upsertFoodCache(savedFood);
+          }
+          await saveLogs(logItems);
         } catch (e) { toast(api.friendly(e), 'error'); }
       }
     }, '加入' + ctx.meal));

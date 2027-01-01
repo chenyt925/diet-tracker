@@ -172,3 +172,49 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); }
 .goal-btn { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: var(--card); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); text-align: left; }
 .goal-btn.active { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
 .sticky-save { position: sticky; bottom: calc(var(--nav-h) + var(--safe-b) + 10px); margin-top: 16px; z-index: 5; }
+
+/* ---- 多選模式（今日餐食長按） ---- */
+.item.selectable { cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.item.selectable.selected { background: var(--track); }
+.item .sel-dot {
+  flex: none; width: 22px; height: 22px; border-radius: 50%;
+  border: 1.5px solid var(--border-strong); background: var(--card);
+  display: inline-flex; align-items: center; justify-content: center; color: transparent;
+}
+.item.selected .sel-dot { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.item .sel-dot svg { width: 14px; height: 14px; }
+.sel-bar {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--nav-h) + var(--safe-b) + 12px); z-index: 30;
+  width: min(calc(100% - 24px), 520px);
+  background: var(--card); border: 1px solid var(--border-strong); border-radius: 18px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.14); padding: 8px 10px;
+  display: flex; align-items: center; gap: 6px;
+}
+.sel-bar .cnt { flex: 1; font-size: 13px; font-weight: 600; padding-left: 4px; }
+.sel-bar .btn { height: 36px; padding: 0 12px; font-size: 13px; }
+
+/* ---- 組合餐食 / 購物籃 ---- */
+.basket-bar {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--nav-h) + var(--safe-b) + 12px); z-index: 30;
+  width: min(calc(100% - 24px), 520px);
+  background: var(--primary); color: var(--on-primary); border-radius: 18px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.2); padding: 10px 14px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 600;
+}
+.basket-bar button { background: var(--on-primary); color: var(--primary); border: 0; border-radius: 12px; height: 34px; padding: 0 14px; font-weight: 600; font-size: 13px; }
+.bi-row { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.bi-row:last-child { border-bottom: 0; }
+.bi-row .grow .t { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bi-row .grow .s { font-size: 12px; color: var(--text-2); }
+.stepper { display: flex; align-items: center; gap: 4px; flex: none; }
+.stepper input { width: 54px; height: 32px; text-align: center; padding: 0 2px; font-size: 13px; }
+.stepper .icon-btn { width: 32px; height: 32px; border-radius: 50%; }
+.item .add-btn { flex: none; }
+.more-nut { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px 10px; }
+.more-nut > summary { font-size: 13px; color: var(--text-2); cursor: pointer; padding: 4px 0; }
+.more-nut .form-grid { margin-top: 8px; }
+.extra-sum summary { font-size: 12px; color: var(--text-2); cursor: pointer; margin-top: 10px; }
+.extra-sum .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin-top: 6px; font-size: 13px; }
+.extra-sum .kv div { display: flex; justify-content: space-between; }

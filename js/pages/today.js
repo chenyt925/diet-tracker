@@ -9,9 +9,14 @@ import {
   todayStr, addDays, labelDate, sumLogs, targetsForDay, toMetaFields, targetsFromMeta, hasTargets
 } from '../calc.js';
 import { navigate } from '../router.js';
+import { EXTRA, ALLNUT, sumAll, scaleAll, pickAll, extraLine } from '../nutrients.js';
 
 let root = null;
 let S = null; // { date, logs, meta, activity }
+
+/** 長按多選狀態 */
+const SEL = { on: false, ids: new Set() };
+function exitSel() { SEL.on = false; SEL.ids.clear(); }
 
 function getActCache(date) {
   try { return JSON.parse(localStorage.getItem('dc_act_' + date)); } catch { return null; }
@@ -27,6 +32,7 @@ export const tab = { id: 'today', label: '今日', icon: 'home', mount, unmount(
 
 async function mount(el, params) {
   root = el;
+  exitSel();
   if (params && params.date) session.date = params.date;
   if (!session.date) session.date = todayStr();
   await refresh();
@@ -121,13 +127,15 @@ function render() {
     summaryCard(),
     activityCard(),
     h('div', { class: 'grid2', style: 'margin-top:12px' }, waterCard(), weightCard()),
-    ...MEALS.map(mealSection)
+    ...MEALS.map(mealSection),
+    SEL.on ? h('div', { style: 'height:76px' }) : null,
+    SEL.on ? selBar() : null
   );
 }
 
 function dateBar() {
   const isToday = S.date === todayStr();
-  const go = (d) => { session.date = d; refresh(); };
+  const go = (d) => { exitSel(); session.date = d; refresh(); };
   const dateInput = h('input', { type: 'date', value: S.date, onChange: (e) => { if (e.target.value) go(e.target.value); } });
   return h('div', { class: 'date-bar' },
     h('button', { class: 'icon-btn bordered', 'aria-label': '前一天', onClick: () => go(addDays(S.date, -1)), html: ico('left').innerHTML }),
@@ -221,7 +229,18 @@ function summaryCard() {
     macro('蛋白質', 'protein', 'var(--protein)', false),
     macro('碳水化合物', 'carbs', 'var(--carbs)', true),
     macro('脂肪', 'fat', 'var(--fat)', true),
-    macro('膳食纖維', 'fiber', 'var(--fiber)', false));
+    macro('膳食纖維', 'fiber', 'var(--fiber)', false),
+    extraSummary());
+}
+
+function extraSummary() {
+  const ex = sumAll(S.logs);
+  const rows = EXTRA.filter((e) => ex[e.k] > 0);
+  if (!rows.length) return null;
+  return h('details', { class: 'extra-sum' },
+    h('summary', null, '更多營養（今日合計）'),
+    h('div', { class: 'kv' }, rows.map((e) =>
+      h('div', null, h('span', { class: 'muted' }, e.short || e.l), h('span', null, `${fmt(ex[e.k], e.u === 'mg' ? 0 : 1)} ${e.u}`)))));
 }
 
 function activityCard() {
@@ -383,11 +402,90 @@ function mealSection(meal) {
 }
 
 function logRow(l) {
-  return h('button', { class: 'item', onClick: () => editLog(l) },
+  const selected = SEL.ids.has(l.id);
+  const extra = extraLine(l, '  ');
+  const el = h('div', { class: 'item selectable' + (selected ? ' selected' : ''), role: 'button', tabindex: '0' },
+    SEL.on ? h('span', { class: 'sel-dot', html: ico('check', 14).innerHTML }) : null,
     h('div', { class: 'grow' },
       h('div', { class: 't' }, l.food_name),
-      h('div', { class: 's' }, `蛋白質 ${fmt(l.protein, 1)}  碳水 ${fmt(l.carbs, 1)}  脂肪 ${fmt(l.fat, 1)}  纖維 ${fmt(l.fiber, 1)}`)),
+      h('div', { class: 's' }, `蛋白質 ${fmt(l.protein, 1)}  碳水 ${fmt(l.carbs, 1)}  脂肪 ${fmt(l.fat, 1)}  纖維 ${fmt(l.fiber, 1)}`),
+      extra ? h('div', { class: 's' }, extra) : null),
     h('div', { class: 'k' }, fmt(l.calories), h('span', { class: 'muted small' }, ' kcal')));
+  bindPress(el, l);
+  return el;
+}
+
+/** 長按進入多選；多選模式下點擊為切換勾選，否則開啟編輯 */
+function bindPress(el, l) {
+  let timer = null, sx = 0, sy = 0, fired = false;
+  const clear = () => { if (timer) { clearTimeout(timer); timer = null; } };
+  el.addEventListener('pointerdown', (e) => {
+    fired = false; sx = e.clientX; sy = e.clientY;
+    clear();
+    if (SEL.on) return;
+    timer = setTimeout(() => {
+      timer = null; fired = true;
+      try { if (navigator.vibrate) navigator.vibrate(14); } catch (er) { /* ignore */ }
+      SEL.on = true; SEL.ids.add(l.id);
+      render();
+    }, 450);
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (timer && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) clear();
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => el.addEventListener(t, clear));
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+  el.addEventListener('click', (e) => {
+    if (fired) { fired = false; e.preventDefault(); return; }
+    if (SEL.on) {
+      if (SEL.ids.has(l.id)) SEL.ids.delete(l.id); else SEL.ids.add(l.id);
+      if (!SEL.ids.size) exitSel();
+      render();
+    } else {
+      editLog(l);
+    }
+  });
+}
+
+function selBar() {
+  const n = SEL.ids.size;
+  const allOn = S.logs.length > 0 && S.logs.every((x) => SEL.ids.has(x.id));
+  return h('div', { class: 'sel-bar' },
+    h('span', { class: 'cnt' }, `已選 ${n} 項`),
+    h('button', {
+      class: 'btn ghost', onClick: () => {
+        if (allOn) SEL.ids.clear(); else S.logs.forEach((x) => SEL.ids.add(x.id));
+        if (!SEL.ids.size) exitSel();
+        render();
+      }
+    }, allOn ? '取消全選' : '全選'),
+    h('button', { class: 'btn ghost', onClick: saveSelectedCombo }, '存成套餐'),
+    h('button', { class: 'btn', onClick: deleteSelected }, '刪除'),
+    h('button', { class: 'icon-btn bordered', 'aria-label': '結束多選', onClick: () => { exitSel(); render(); }, html: ico('x').innerHTML }));
+}
+
+function selectedLogs() { return S.logs.filter((x) => SEL.ids.has(x.id)); }
+
+async function deleteSelected() {
+  const items = selectedLogs();
+  if (!items.length) return;
+  if (!(await confirmDialog(`確定刪除已選的 ${items.length} 筆紀錄？`, '刪除'))) return;
+  const ids = items.map((x) => x.id);
+  try {
+    await withBusy(api.call('logs_delete_many', { ids }), '刪除中');
+    S.logs = S.logs.filter((x) => !ids.includes(x.id));
+    setDayCache(S.date, S.logs, S.meta);
+    exitSel();
+    render();
+    toast(`已刪除 ${ids.length} 筆`);
+  } catch (e) { toast(api.friendly(e), 'error'); }
+}
+
+function saveSelectedCombo() {
+  const items = selectedLogs();
+  if (!items.length) return;
+  const meals = [...new Set(items.map((x) => x.meal_type))];
+  saveCombo(meals.length === 1 ? meals[0] : '自選', items, () => { exitSel(); render(); });
 }
 
 async function copyYesterday(meal) {
@@ -406,25 +504,29 @@ async function copyYesterday(meal) {
   } catch (e) { toast(api.friendly(e), 'error'); }
 }
 
-function saveCombo(meal, items) {
+function saveCombo(meal, items, done) {
   if (!items.length) { toast('這一餐尚無紀錄'); return; }
-  const name = textInput(`${meal}常吃組合`);
+  const name = textInput(meal === '自選' ? '自選組合' : `${meal}常吃組合`);
+  const tot = sumAll(items);
   const s = openSheet('存為套餐組合', [
     field('套餐名稱', name),
-    h('div', { class: 'hint' }, `包含 ${items.length} 項，合計 ${fmt(sumLogs(items).calories)} kcal`),
+    h('div', { class: 'list' }, items.map((l) => h('div', { class: 'item' },
+      h('div', { class: 'grow t' }, l.food_name),
+      h('div', { class: 'k' }, fmt(l.calories))))),
+    h('div', { class: 'hint' }, `包含 ${items.length} 項，合計 ${fmt(tot.calories)} kcal。存入個人食物庫後，可在「新增」搜尋並加入，也能再編輯內容。`),
     h('button', {
       class: 'btn block', onClick: async () => {
         if (!name.value.trim()) { toast('請輸入名稱', 'error'); return; }
-        const t = sumLogs(items);
         const combo = items.map((l) => ({
-          food_name: l.food_name, barcode: l.barcode, servings: l.servings,
-          calories: l.calories, protein: l.protein, carbs: l.carbs, fat: l.fat, fiber: l.fiber
+          food_name: l.food_name, barcode: l.barcode, servings: Number(l.servings) || 1,
+          ...pickAll(l)
         }));
         try {
           await withBusy(api.call('food_save', {
-            food: { item_type: '套餐', food_name: name.value.trim(), serving_size: '1 組', ...round(t), combo_items_json: JSON.stringify(combo) }
+            food: { item_type: '套餐', food_name: name.value.trim(), serving_size: `共 ${items.length} 項`, ...round(tot), combo_items_json: JSON.stringify(combo) }
           }), '儲存中');
           s.close(); toast('已存入個人食物庫');
+          if (done) done();
         } catch (e) { toast(api.friendly(e), 'error'); }
       }
     }, '儲存')
@@ -449,11 +551,17 @@ function editLog(l) {
       const n = Number(servI.value);
       if (n > 0 && sv > 0) {
         const r = n / sv;
-        for (const k of NUT) { cur[k] = round1((Number(cur[k]) || 0) * r); inputs[k].value = cur[k]; }
+        for (const k of ALLNUT) { cur[k] = round1((Number(cur[k]) || 0) * r); inputs[k].value = cur[k] || (k in extraInputs ? '' : cur[k]); }
         sv = n; cur.servings = n;
       }
     }
   });
+  const extraInputs = {};
+  const mkx = (e) => {
+    const i = numInput(cur[e.k], { onInput: () => { cur[e.k] = i.value === '' ? '' : Number(i.value) || 0; } });
+    inputs[e.k] = i; extraInputs[e.k] = i;
+    return field(`${e.l} (${e.u})`, i);
+  };
   const s = openSheet('編輯紀錄', [
     field('名稱', name),
     h('div', { class: 'form-grid' },
@@ -461,6 +569,8 @@ function editLog(l) {
       field('份量倍數（自動等比換算）', servI),
       mk('calories', '熱量 (kcal)'), mk('protein', '蛋白質 (g)'),
       mk('carbs', '碳水 (g)'), mk('fat', '脂肪 (g)'), mk('fiber', '纖維 (g)')),
+    h('details', { class: 'more-nut' }, h('summary', null, '更多營養成分'),
+      h('div', { class: 'form-grid' }, EXTRA.map(mkx))),
     h('div', { class: 'grid2' },
       h('button', {
         class: 'btn ghost', onClick: async () => {

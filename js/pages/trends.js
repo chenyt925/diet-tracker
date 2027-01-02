@@ -2,7 +2,7 @@ import { h, fmt, withBusy, toast } from '../ui.js';
 import * as api from '../api.js';
 import { cfg, DAY_SHORT } from '../config.js';
 import { getSettings, getTrendsCache, setTrendsCache } from '../store.js';
-import { todayStr, addDays, parseDate, sumLogs, targetsForDay, targetsFromMeta, hasTargets } from '../calc.js';
+import { todayStr, addDays, parseDate, sumLogs, targetsForDay, hasRecordedExercise, targetsFromMeta, hasTargets } from '../calc.js';
 import { barChart, weightChart, activityChart } from '../charts.js';
 
 let range = 7;
@@ -53,7 +53,9 @@ function render(start, end, logs, metas, activities = []) {
     const m = metaBy[date];
     const a = actBy[date];
     const dt = (m && m.day_type) || '休息日';
-    const tg = hasTargets(m) ? targetsFromMeta(m) : targetsForDay(st, dt);
+    const tg = (dt === '重訓日' && hasRecordedExercise(a))
+      ? targetsForDay(st, dt, a)
+      : (hasTargets(m) ? targetsFromMeta(m) : targetsForDay(st, dt, a));
     const dayLogs = logs.filter((l) => l.date === date);
     days.push({
       date, dt, tg, has: dayLogs.length > 0, sum: sumLogs(dayLogs),

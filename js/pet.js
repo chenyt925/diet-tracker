@@ -1,21 +1,42 @@
 // 電子貓視覺：圓潤粗線條極簡手繪風 SVG，無 Emoji。顏色維持黑白灰 + 莫蘭迪色。
+import { lhSitCat, lhSleepCat, lhSplootCat, lhAwayCat } from './longhair.js';
 
 export const CATS = {
   cat_charcoal: {
     body: '#2B2B2B', stroke: '#141414', feature: '#F2F2EE',
-    stripe: null, belly: null
+    stripe: null, belly: null, coat: 'short'
   },
   cat_tabby: {
     body: '#9E9E9B', stroke: '#1C1816', feature: '#1C1816',
-    stripe: '#6F6F6B', belly: null
+    stripe: '#6F6F6B', belly: null, coat: 'short'
   },
   cat_oat: {
     body: '#D4C6B4', stroke: '#1C1816', feature: '#1C1816',
-    stripe: null, belly: '#F4EFE7'
+    stripe: null, belly: '#F4EFE7', coat: 'short'
   },
   cat_blue: {
     body: '#8BA0B3', grad: ['#B0BFCC', '#7B8FA1'], stroke: '#1C1816', feature: '#1C1816',
-    stripe: null, belly: null
+    stripe: null, belly: null, coat: 'short'
+  },
+  cat_long_charcoal: {
+    body: '#2B2B2B', stroke: '#141414', feature: '#F2F2EE',
+    stripe: null, belly: null, coat: 'long', ragdoll: false
+  },
+  cat_long_cloud: {
+    body: '#F4F1EA', stroke: '#1C1816', feature: '#1C1816',
+    stripe: null, belly: null, coat: 'long', ragdoll: false
+  },
+  cat_long_blue_ragdoll: {
+    body: '#F4F1EC', cream: '#F4F1EC', mid: '#C6D0D8',
+    pointLight: '#A5B2BE', pointDark: '#6E8092', faceTint: '#9DAAB6',
+    stroke: '#1C1816', feature: '#1C1816', stripe: null, belly: null,
+    coat: 'long', ragdoll: true
+  },
+  cat_long_seal_ragdoll: {
+    body: '#F5EFE6', cream: '#F5EFE6', mid: '#DACAB8',
+    pointLight: '#9E8B7D', pointDark: '#635247', faceTint: '#8F7B6C',
+    stroke: '#1C1816', feature: '#1C1816', stripe: null, belly: null,
+    coat: 'long', ragdoll: true
   }
 };
 const catOf = (id) => CATS[id] || CATS.cat_charcoal;
@@ -41,6 +62,28 @@ function faceMarks(c, eyes, ox = 0, oy = 0) {
 function headParts(uid, c, eyes = 'open') {
   const f = fillOf(uid, c);
   const st = c.stroke;
+  if (c.coat === 'long') {
+    const lhPath = 'M-26,-54 L-31,-60 L-26,-67 L-29,-74 L-21,-83 L-18,-97 C-17,-100 -13,-99 -11,-96 L-4,-86 C1,-87 5,-87 10,-85 L18,-98 C20,-101 24,-100 25,-96 L26,-81 L32,-73 L28,-66 L33,-59 L26,-52 C14,-44 -14,-44 -26,-54 Z';
+    const ragDefs = c.ragdoll
+      ? `<defs><clipPath id="${uid}-lh-hclip"><path d="${lhPath}"/></clipPath>`
+        + `<radialGradient id="${uid}-lh-hel" gradientUnits="userSpaceOnUse" cx="-16" cy="-91" r="17"><stop offset="0%" stop-color="${c.pointDark}" stop-opacity="0.96"/><stop offset="55%" stop-color="${c.pointLight}" stop-opacity="0.72"/><stop offset="100%" stop-color="${c.pointLight}" stop-opacity="0"/></radialGradient>`
+        + `<radialGradient id="${uid}-lh-her" gradientUnits="userSpaceOnUse" cx="20" cy="-91" r="17"><stop offset="0%" stop-color="${c.pointDark}" stop-opacity="0.96"/><stop offset="55%" stop-color="${c.pointLight}" stop-opacity="0.72"/><stop offset="100%" stop-color="${c.pointLight}" stop-opacity="0"/></radialGradient>`
+        + `<radialGradient id="${uid}-lh-hface" gradientUnits="userSpaceOnUse" cx="1" cy="-65" r="22"><stop offset="0%" stop-color="${c.faceTint}" stop-opacity="0.56"/><stop offset="60%" stop-color="${c.pointLight}" stop-opacity="0.24"/><stop offset="100%" stop-color="${c.pointLight}" stop-opacity="0"/></radialGradient></defs>`
+      : '';
+    const ragOverlay = c.ragdoll
+      ? `<g clip-path="url(#${uid}-lh-hclip)">`
+        + `<circle cx="-16" cy="-91" r="17" fill="url(#${uid}-lh-hel)"/>`
+        + `<circle cx="20" cy="-91" r="17" fill="url(#${uid}-lh-her)"/>`
+        + `<circle cx="1" cy="-65" r="22" fill="url(#${uid}-lh-hface)"/></g>`
+      : '';
+    const earTufts = `<path d="M-19,-87 L-15,-92 L-12,-86 M14,-86 L18,-92 L22,-84" fill="none" stroke="${c.ragdoll ? c.cream : c.feature}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>`;
+    return ragDefs
+      + `<path d="${lhPath}" fill="${c.ragdoll ? c.cream : f}"/>`
+      + ragOverlay
+      + `<path d="${lhPath}" fill="none" stroke="${st}" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>`
+      + earTufts
+      + faceMarks(c, eyes, 1, -65);
+  }
   const stripes = c.stripe
     ? `<path d="M-7,-80 v8 M0,-82 v9 M7,-80 v8" stroke="${c.stripe}" stroke-width="2.8" stroke-linecap="round" fill="none"/>` : '';
   return `<path d="M-24,-55 C-28,-66 -26,-78 -20,-84 L-17,-97 C-16,-100 -12,-99 -10,-96 L-4,-86 C1,-87 5,-87 10,-85 L18,-98 C20,-101 24,-100 25,-96 L26,-81 C31,-73 30,-60 24,-52 C14,-44 -14,-44 -24,-55 Z" fill="${f}" stroke="${st}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`
@@ -358,10 +401,11 @@ export function roomSvg({ catId, decor = [], pose = 'idle', weather = 'sunny', i
     + '<ellipse cx="10" cy="-11" rx="38" ry="5" transform="rotate(-18 10 -11)" opacity=".09"/>'
     + '</g>';
   let cat;
-  if (pose === 'away') cat = `<g class="cat" transform="translate(86,166) scale(0.8)">${shadow(38)}${awayCat(uid, c)}</g>`;
-  else if (pose === 'sleeping') cat = `<g class="cat" transform="translate(150,162) scale(0.8)">${shadow(44)}${sleepCat(uid, c)}</g>`;
-  else if (pose === 'sploot') cat = `<g class="cat" transform="translate(152,176) scale(0.8)">${splootShadow}${splootCat(uid, c)}</g>`;
-  else cat = `<g class="cat" transform="translate(150,165) scale(0.8)">${shadow(38)}${sitCat(uid, c, pose)}<g class="fx">${fxParts(pose)}</g></g>`;
+  const isLong = c.coat === 'long';
+  if (pose === 'away') cat = `<g class="cat" transform="translate(86,166) scale(0.8)">${shadow(38)}${isLong ? lhAwayCat(uid, c) : awayCat(uid, c)}</g>`;
+  else if (pose === 'sleeping') cat = `<g class="cat" transform="translate(150,162) scale(0.8)">${shadow(44)}${isLong ? lhSleepCat(uid, c) : sleepCat(uid, c)}</g>`;
+  else if (pose === 'sploot') cat = `<g class="cat" transform="translate(152,176) scale(0.8)">${splootShadow}${isLong ? lhSplootCat(uid, c) : splootCat(uid, c)}</g>`;
+  else cat = `<g class="cat" transform="translate(150,165) scale(0.8)">${shadow(38)}${isLong ? lhSitCat(uid, c, pose) : sitCat(uid, c, pose)}<g class="fx">${fxParts(pose)}</g></g>`;
   const wallCol = isNight ? '#D8D9DE' : '#F2F2F0';
   const floorCol = isNight ? '#CACBD1' : '#E9E9E6';
   const baseCol = isNight ? '#BCBDC4' : '#DADAD6';

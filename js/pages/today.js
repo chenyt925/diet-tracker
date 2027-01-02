@@ -6,7 +6,7 @@ import { catHeadSvg } from '../pet.js';
 import { notifyEarned, stripEarned } from '../points.js';
 import { connectMiScale } from '../scale.js';
 import {
-  todayStr, addDays, labelDate, sumLogs, targetsForDay, toMetaFields, targetsFromMeta, hasTargets
+  todayStr, addDays, labelDate, sumLogs, targetsForDay, hasRecordedExercise, toMetaFields, targetsFromMeta, hasTargets
 } from '../calc.js';
 import { navigate } from '../router.js';
 import { EXTRA, ALLNUT, sumAll, scaleAll, pickAll, extraLine } from '../nutrients.js';
@@ -101,8 +101,11 @@ async function loadData(date) {
 
 const dayType = () => (S.meta && S.meta.day_type) || '休息日';
 function targets() {
+  if (dayType() === '重訓日' && hasRecordedExercise(S && S.activity)) {
+    return targetsForDay(getSettings(), '重訓日', S.activity);
+  }
   if (hasTargets(S.meta)) return targetsFromMeta(S.meta);
-  return targetsForDay(getSettings(), dayType());
+  return targetsForDay(getSettings(), dayType(), S && S.activity);
 }
 const hideWarn = () => dayType() === 'Cheat Day' && getSettings().cheat.hideWarn;
 
@@ -153,7 +156,7 @@ function modeSwitch() {
 async function switchMode(t) {
   if (t === dayType()) return;
   const prev = S.meta;
-  const tg = targetsForDay(getSettings(), t);
+  const tg = targetsForDay(getSettings(), t, S && S.activity);
   const nextMeta = { ...(S.meta || { date: S.date }), day_type: t, ...toMetaFields(tg) };
   S.meta = nextMeta;
   setDayMeta(S.date, nextMeta);
@@ -214,6 +217,10 @@ function summaryCard() {
       h('div', { class: 'bar' }, h('i', { style: `width:${Math.min(100, (e / (t || 1)) * 100)}%;background:${o ? 'var(--warn)' : color}` })));
   };
 
+  const dynTrain = dayType() === '重訓日' && hasRecordedExercise(S && S.activity);
+  const dynActive = dynTrain ? Math.round(Number(S.activity.active_kcal) || 0) : 0;
+  const dynAdd = dynTrain ? Math.max(0, dynActive - 150) : 0;
+
   return h('div', { class: 'card' },
     h('div', { class: 'row between' },
       h('div', null,
@@ -224,6 +231,7 @@ function summaryCard() {
         h('div', { class: 'muted small' }, '已攝取 / 目標'),
         h('div', { style: 'font-weight:600' }, `${fmt(sum.calories)} / ${fmt(tg.calories)}`),
         dayTag())),
+    dynTrain ? h('div', { class: 'hint', style: 'margin-top:6px' }, `重訓加成：活動熱量 ${fmt(dynActive)} - 150 = +${fmt(dynAdd)} kcal（增至碳水）`) : null,
     h('div', { class: 'bar', style: 'margin-top:12px' }, h('i', { style: `width:${pct}%;background:${useWarn ? 'var(--warn)' : 'var(--primary)'}` })),
     macro('蛋白質', 'protein', 'var(--protein)', false),
     macro('碳水化合物', 'carbs', 'var(--carbs)', true),
@@ -276,10 +284,10 @@ function dayTag() {
 function waterCard() {
   const target = getSettings().base.water || 2000;
   const cur = Number(S.meta && S.meta.water_ml) || 0;
-  let step = Number(localStorage.getItem('dc_water_step')) || 250;
+  let step = Number(localStorage.getItem('dc_water_step')) || 200;
   const stepInput = numInput(step, { step: '50', onInput: () => { step = Number(stepInput.value) || 0; localStorage.setItem('dc_water_step', step); } });
   stepInput.style.cssText = 'height:30px;text-align:center;padding:0 4px;font-size:13px';
-  const add = (d) => changeWater(Math.max(0, cur + d * (Number(stepInput.value) || 250)));
+  const add = (d) => changeWater(Math.max(0, cur + d * (Number(stepInput.value) || 200)));
   return h('div', { class: 'card' },
     h('div', { class: 'card-title row' }, ico('droplet', 16), '飲水'),
     h('div', { style: 'font-size:20px;font-weight:650' }, fmt(cur), h('span', { class: 'big-unit' }, `/ ${fmt(target)} ml`)),

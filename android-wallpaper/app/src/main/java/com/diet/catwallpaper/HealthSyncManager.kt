@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.ExerciseSegment
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.request.AggregateRequest
@@ -164,7 +165,7 @@ object HealthSyncManager {
                     val exArr = JSONArray()
                     var totalMin = 0L
                     for (rec in exResp.records) {
-                        val mins = Math.max(1L, Duration.between(rec.startTime, rec.endTime).toMinutes())
+                        val mins = Math.max(1L, activeMinutesOf(rec))
                         totalMin += mins
                         val title = rec.title?.takeIf { it.isNotBlank() } ?: exerciseTypeName(rec.exerciseType)
                         exArr.put(JSONObject().apply {
@@ -259,6 +260,25 @@ object HealthSyncManager {
         finalConn.disconnect()
         if (code !in 200..299) throw RuntimeException("HTTP $code")
         return text
+    }
+
+    /** 優先以 ExerciseSegment 扣除 PAUSE / REST 計算實際運動時間；若無分段資料則退回 startTime~endTime */
+    private fun activeMinutesOf(rec: ExerciseSessionRecord): Long {
+        val segs = rec.segments
+        if (segs.isNotEmpty()) {
+            var activeSec = 0L
+            for (seg in segs) {
+                if (seg.segmentType == ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE ||
+                    seg.segmentType == ExerciseSegment.EXERCISE_SEGMENT_TYPE_REST
+                ) {
+                    continue
+                }
+                val d = Duration.between(seg.startTime, seg.endTime).seconds
+                if (d > 0) activeSec += d
+            }
+            if (activeSec > 0) return activeSec / 60L
+        }
+        return Duration.between(rec.startTime, rec.endTime).toMinutes()
     }
 
     private fun exerciseTypeName(type: Int): String = when (type) {

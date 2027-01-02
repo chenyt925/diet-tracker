@@ -14,7 +14,11 @@ const CAT_ALIAS = {
   charcoal: 'cat_charcoal', black: 'cat_charcoal',
   tabby: 'cat_tabby', gray: 'cat_tabby',
   oat: 'cat_oat', cream: 'cat_oat', milk: 'cat_oat',
-  blue: 'cat_blue'
+  blue: 'cat_blue',
+  long_charcoal: 'cat_long_charcoal',
+  long_cloud: 'cat_long_cloud', cloud: 'cat_long_cloud',
+  long_blue_ragdoll: 'cat_long_blue_ragdoll', blue_ragdoll: 'cat_long_blue_ragdoll',
+  long_seal_ragdoll: 'cat_long_seal_ragdoll', seal_ragdoll: 'cat_long_seal_ragdoll'
 };
 const WP_ALIAS = {
   stripes: 'wp_1', '1': 'wp_1', wp1: 'wp_1', wp_1: 'wp_1',

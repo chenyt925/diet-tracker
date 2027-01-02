@@ -49,11 +49,27 @@ export function defaultSettings() {
   };
 }
 
-/** 依模式計算當日目標 */
-export function targetsForDay(settings, dayType) {
+export function hasRecordedExercise(activity) {
+  if (!activity) return false;
+  if ((Number(activity.exercise_minutes) || 0) > 0) return true;
+  if (activity.exercises_json) {
+    try {
+      const list = JSON.parse(activity.exercises_json);
+      return Array.isArray(list) && list.length > 0;
+    } catch { return false; }
+  }
+  return false;
+}
+
+/** 依模式計算當日目標（重訓日且當日有紀錄運動時，改以活動熱量 - 150 計算增加量） */
+export function targetsForDay(settings, dayType, activity = null) {
   const b = settings.base;
   const base = { calories: b.calories, protein: b.protein, carbs: b.carbs, fat: b.fat, fiber: b.fiber };
   if (dayType === '重訓日') {
+    if (hasRecordedExercise(activity)) {
+      const addKcal = Math.max(0, Math.round((Number(activity.active_kcal) || 0) - 150));
+      return { ...base, calories: b.calories + addKcal, carbs: b.carbs + Math.round(addKcal / 4) };
+    }
     return { ...base, calories: b.calories + Number(settings.train.addKcal || 0), carbs: b.carbs + Number(settings.train.addCarbs || 0) };
   }
   if (dayType === 'Cheat Day') {

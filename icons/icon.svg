@@ -1,5 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#222222"/>
-  <circle cx="256" cy="256" r="154" fill="none" stroke="#FFFFFF" stroke-width="36"/>
-  <circle cx="256" cy="256" r="46" fill="#FFFFFF"/>
+  <rect width="512" height="512" fill="#FCFBF9"/>
+  <g fill="#ABA99C" transform="translate(8, -6)">
+    <!-- 叉子三齒（左側開口） -->
+    <rect x="64" y="102" width="106" height="19" rx="1"/>
+    <rect x="64" y="138" width="110" height="19" rx="1"/>
+    <rect x="64" y="174" width="106" height="19" rx="1"/>
+    <!-- 叉頭圓弧背部 -->
+    <path d="M150,102 H166 C200,102 222,121 222,147.5 C222,174 200,193 166,193 H150 Z"/>
+    <!-- 水平叉柄 -->
+    <rect x="214" y="138" width="196" height="19" rx="1"/>
+    <!-- 兩條垂直麵條（從叉齒穿下） -->
+    <rect x="78" y="102" width="16" height="252"/>
+    <rect x="118" y="102" width="16" height="252"/>
+    <!-- 盤上麵條（左小右大兩座弧丘） -->
+    <path d="M74,358 C94,316 144,300 184,322 C208,244 338,240 374,320 C379,332 383,345 385,358 Z"/>
+    <!-- 盤子底座 -->
+    <polygon points="48,370 448,370 422,402 74,402"/>
+  </g>
 </svg>
